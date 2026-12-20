@@ -111,6 +111,7 @@ wheelhouse/
 
 # Temporary editor and backup files
 *.tmp
+.*.tmp.*
 *.bak
 *.swp
 *.swo

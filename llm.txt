@@ -1,0 +1,8 @@
+# Compatibility pointer for LLM agents (Policy P-022)
+# Canonical machine-readable project index: llms.txt
+# Agent operational skill & JSON CLI guide: SKILL.md
+
+See:
+- llms.txt (https://github.com/dev-bricks/safe-start-for-codex/blob/main/llms.txt)
+- SKILL.md (https://github.com/dev-bricks/safe-start-for-codex/blob/main/SKILL.md)
+- README.md (https://github.com/dev-bricks/safe-start-for-codex/blob/main/README.md)
