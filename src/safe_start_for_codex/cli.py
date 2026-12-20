@@ -91,7 +91,17 @@ def read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
+# Windows may deny concurrent metadata checks during replacement. Serialize
+# same-path writers before the first stat, keeping the lock table bounded.
+_WRITE_LOCKS = tuple(threading.RLock() for _ in range(32))
+
+
 def _atomic_write_text(path: Path, text: str, *, newline: str | None = None) -> None:
+    with _WRITE_LOCKS[hash(path.absolute()) % len(_WRITE_LOCKS)]:
+        _atomic_write_locked(path, text, newline=newline)
+
+
+def _atomic_write_locked(path: Path, text: str, *, newline: str | None) -> None:
     # Crash-durable & concurrency-safe atomic write (unique sibling .tmp + fsync + os.replace).
     if path.is_symlink():
         raise OSError(f"Refusing to overwrite symlink target: {path}")
