@@ -305,8 +305,11 @@ def _watch_pid_file(state_dir: Path) -> Path:
 
 
 def _write_watch_pid_file(state_dir: Path, pid: int, create_time: float | None) -> None:
+    from . import cli as _cli
+
     payload = {"pid": pid, "create_time": create_time}
-    _watch_pid_file(state_dir).write_text(json.dumps(payload), encoding="utf-8")
+    writer = globals().get("_atomic_write_text") or _cli._atomic_write_text
+    writer(_watch_pid_file(state_dir), json.dumps(payload))
 
 
 def _read_watch_pid_file(state_dir: Path) -> tuple[int, float | None] | None:

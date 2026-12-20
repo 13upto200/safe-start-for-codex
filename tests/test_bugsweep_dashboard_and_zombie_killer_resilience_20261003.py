@@ -144,10 +144,11 @@ def test_dashboard_server_trailing_slash_resilience(tmp_path: Path) -> None:
         server.server_close()
 
 
-def test_dashboard_handler_with_generic_httpserver(tmp_path: Path) -> None:
+def test_dashboard_handler_with_generic_httpserver(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Handler must not crash with AttributeError when server lacks state_dir_path."""
     import http.server
 
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / ".codex"))
     generic_server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), DashboardRequestHandler)
     port = generic_server.server_port
     base_url = f"http://127.0.0.1:{port}"

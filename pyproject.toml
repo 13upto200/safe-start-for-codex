@@ -103,6 +103,7 @@ Security = "https://github.com/dev-bricks/safe-start-for-codex/security/advisori
 Notice = "https://github.com/dev-bricks/safe-start-for-codex/blob/main/NOTICE"
 "Marketing Log" = "https://github.com/dev-bricks/safe-start-for-codex/blob/main/MARKETING-LOG.txt"
 "LLM Ready" = "https://github.com/dev-bricks/safe-start-for-codex/blob/main/llms.txt"
+"Agent Skill" = "https://github.com/dev-bricks/safe-start-for-codex/blob/main/SKILL.md"
 Contributing = "https://github.com/dev-bricks/safe-start-for-codex/blob/main/CONTRIBUTING.md"
 "Plain-Text License" = "https://github.com/dev-bricks/safe-start-for-codex/blob/main/LICENSE"
 "Plain-Text Licenses" = "https://github.com/dev-bricks/safe-start-for-codex/blob/main/THIRD_PARTY_LICENSES.txt"
@@ -125,6 +126,9 @@ pythonpath = ["src"]
 python_files = ["test_*.py", "*_test.py", "*_smoke.py"]
 norecursedirs = [".git", ".pytest_cache", "__pycache__", "build", "dist", ".pytest_temp", ".hypothesis", ".turbo", ".tox"]
 addopts = "-ra -v"
+markers = [
+  "timeout: execution timeout bound for integration tests",
+]
 
 [tool.ruff]
 line-length = 120

@@ -15,25 +15,26 @@ Unofficial Windows startup gate for Codex Desktop automations and catch-up pacin
   <a href="NOTICE"><img src="https://img.shields.io/badge/Attribution-NOTICE-blue.svg" alt="Attribution NOTICE"></a>
   <a href="https://github.com/dev-bricks/safe-start-for-codex/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-GitHub%20Actions-brightgreen.svg" alt="CI Status"></a>
   <a href="https://github.com/dev-bricks/safe-start-for-codex/actions/workflows/source-platform-smoke.yml"><img src="https://img.shields.io/badge/Smoke-macOS%20%7C%20Linux-brightgreen.svg" alt="Platform Smoke"></a>
-  <a href="tests/"><img src="https://img.shields.io/badge/pytest-201%20passed%20%7C%20100%25%20green-brightgreen.svg" alt="Pytest Status"></a>
+  <a href="tests/"><img src="https://img.shields.io/badge/pytest-221%20passed%20%7C%20100%25%20green-brightgreen.svg" alt="Pytest Status"></a>
   <img src="https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg" alt="Python Versions">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg" alt="Platforms">
   <img src="https://img.shields.io/badge/architecture-100%25%20Local--First%20%7C%20Zero--Egress-success.svg" alt="Local-First Architecture">
   <img src="https://img.shields.io/badge/security-Non--Elevation%20%7C%20User--Mode-informational.svg" alt="Security Mode">
   <a href="SECURITY.md"><img src="https://img.shields.io/badge/security%20SLA-48h%20%7C%205d%20triage-success.svg" alt="Security SLA"></a>
   <a href="THIRD_PARTY_LICENSES.md"><img src="https://img.shields.io/badge/third--party%20licenses-100%25%20audited%20(2026--11--02)-success.svg" alt="Third-Party Licenses"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Last--Checked-2026--11--08-informational.svg" alt="Audit Recency"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Last--Checked-2026--11--24-informational.svg" alt="Audit Recency"></a>
   <a href="MARKETING-LOG.txt"><img src="https://img.shields.io/badge/marketing%20log-active-informational.svg" alt="Marketing Log"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License"></a>
   <a href="https://github.com/dev-bricks"><img src="https://img.shields.io/badge/ecosystem-dev--bricks-blue.svg" alt="dev-bricks"></a>
   <a href="https://github.com/open-bricks"><img src="https://img.shields.io/badge/ecosystem-open--bricks-blue.svg" alt="open-bricks"></a>
+  <a href="SKILL.md"><img src="https://img.shields.io/badge/Agent%20Skill-SKILL.md-purple.svg" alt="Agent Skill"></a>
   <a href="llms.txt"><img src="https://img.shields.io/badge/LLM-Ready-purple.svg" alt="LLM-Ready"></a>
 </p>
 
 **[English](README.md)** | **[Deutsch](README_de.md)**
 
 > [!NOTE]
-> **AI Agent & Codex Automation Integration:** Safe Start for Codex is designed to be inspected, invoked, and verified by local AI coding assistants (Claude Code, Codex CLI, Gemini Antigravity, Kimi). Structured machine-readable context is maintained in [`llms.txt`](llms.txt).
+> **AI Agent & Codex Automation Integration:** Safe Start for Codex is designed to be inspected, invoked, and verified by local AI coding assistants (Claude Code, Codex CLI, Gemini Antigravity, Kimi). Operational agent instructions and JSON CLI workflows are provided in [`SKILL.md`](SKILL.md), with structured machine-readable context in [`llms.txt`](llms.txt) (and compatibility pointer [`llm.txt`](llm.txt)).
 
 ---
 
@@ -481,7 +482,7 @@ safe-start-for-codex catchup-plan
 - **No Force-Run:** Does not execute Codex's manual "Run now" command.
 - **Lead Batch Prioritization:** If enabled, prioritized rare missed automations are restored in the first lead batch so Codex naturally picks them up during normal operation.
 - **Calendar Month-Boundary Lookback Resilience:** Dynamically extends lookback evaluation across 31-day months (e.g. October -> November, July -> August) with safety margins so rare monthly automations are never dropped when evaluated on the first of a new month.
-- **Indented TOML Parsing & In-Place State Preservation:** Idempotently parses indented TOML tables and updates automation status in-place without duplicating keys or corrupting snapshots.
+- **Root-Scoped TOML Parsing & Crash-Durable Atomic State:** Isolates root-table assignments from multi-line `"""..."""` / `'''...'''` prompt literals and `[subtable]` sections, preserving CRLF/LF endings via fsync-backed unique sibling staging files.
 
 This project serves as an external solution and architectural reference for native improvements inside Codex Desktop:
 - [Upstream Issue Draft](docs/UPSTREAM_ISSUE_PROPOSAL.md): Feature request detailing startup pacing, rate-limiting, and state semantics.
@@ -565,4 +566,4 @@ To the maximum extent permitted by applicable law:
 4. **Security Reporting Commitment:** Security vulnerabilities should be reported privately via `security@open-bricks.org`, `security@dev-bricks.org`, or GitHub Security Advisories. The maintainers commit to a binding **48-hour response SLA** and **5-business-day triage window** (`INV-SLA-10`).
 
 ---
-*Last checked: 2026-09-26 by Pfad A REPOSITORY CLEANER audit.*
+*Last checked: 2026-11-24 by SOFTWARE_HIGH_END architecture & quality audit.*

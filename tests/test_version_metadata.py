@@ -20,6 +20,8 @@ def test_required_documentation_files_exist() -> None:
         "README_de.md",
         "LICENSE",
         "NOTICE",
+        "SKILL.md",
+        "llm.txt",
         "llms.txt",
         "CHANGELOG.md",
         "SECURITY.md",
@@ -49,8 +51,34 @@ def test_llms_txt_integrity() -> None:
     llms_text = (PROJECT_ROOT / "llms.txt").read_text(encoding="utf-8")
     assert "https://github.com/dev-bricks/safe-start-for-codex" in llms_text
     assert "dev-bricks" in llms_text
-    assert any(d in llms_text for d in ["Last-checked: 2026-11-08", "Last-checked: 2026-11-02", "Last-checked: 2026-10-08", "Last-checked: 2026-10-01", "Last-checked: 2026-09-26", "Last-checked: 2026-09-21"])
-    assert any(p in llms_text for p in ["201+ pytest tests passed", "198+ pytest tests passed", "186+ pytest tests passed", "185+ pytest tests passed", "181+ pytest tests passed", "167+ pytest tests passed", "126+ pytest tests passed", "114+ pytest tests passed"])
+    assert any(
+        d in llms_text
+        for d in [
+            "Last-checked: 2026-11-24",
+            "Last-checked: 2026-11-08",
+            "Last-checked: 2026-11-02",
+            "Last-checked: 2026-10-08",
+            "Last-checked: 2026-10-01",
+            "Last-checked: 2026-09-26",
+            "Last-checked: 2026-09-21",
+        ]
+    )
+    assert any(
+        p in llms_text
+        for p in [
+            "221+ pytest tests passed",
+            "218+ pytest tests passed",
+            "217+ pytest tests passed",
+            "201+ pytest tests passed",
+            "198+ pytest tests passed",
+            "186+ pytest tests passed",
+            "185+ pytest tests passed",
+            "181+ pytest tests passed",
+            "167+ pytest tests passed",
+            "126+ pytest tests passed",
+            "114+ pytest tests passed",
+        ]
+    )
     assert "Version 1.1.6 verified" in llms_text
     assert "NOTICE" in llms_text
     assert "521 BGB" in llms_text
@@ -607,12 +635,48 @@ def test_badges_recency_and_test_count_20261008() -> None:
     readme_en = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
     readme_de = (PROJECT_ROOT / "README_de.md").read_text(encoding="utf-8")
 
-    assert any(d in readme_en for d in ["Last--Checked-2026--11--08", "Last--Checked-2026--11--02", "Last--Checked-2026--10--08"])
-    assert any(d in readme_de for d in ["Last--Checked-2026--11--08", "Last--Checked-2026--11--02", "Last--Checked-2026--10--08"])
+    assert any(
+        d in readme_en
+        for d in [
+            "Last--Checked-2026--11--24",
+            "Last--Checked-2026--11--08",
+            "Last--Checked-2026--11--02",
+            "Last--Checked-2026--10--08",
+        ]
+    )
+    assert any(
+        d in readme_de
+        for d in [
+            "Last--Checked-2026--11--24",
+            "Last--Checked-2026--11--08",
+            "Last--Checked-2026--11--02",
+            "Last--Checked-2026--10--08",
+        ]
+    )
     assert any(d in readme_en for d in ["third--party%20licenses-100%25%20audited%20(2026--11--02)", "third--party%20licenses-100%25%20audited%20(2026--10--08)"])
     assert any(d in readme_de for d in ["drittanbieter--lizenzen-100%25%20gepr%C3%BCft%20(2026--11--02)", "drittanbieter--lizenzen-100%25%20gepr%C3%BCft%20(2026--10--08)"])
-    assert any(p in readme_en for p in ["pytest-201%20passed%20%7C%20100%25%20green", "pytest-198%20passed%20%7C%20100%25%20green", "pytest-186%20passed%20%7C%20100%25%20green"])
-    assert any(p in readme_de for p in ["pytest-201%20bestanden%20%7C%20100%25%20gr%C3%BCn", "pytest-198%20bestanden%20%7C%20100%25%20gr%C3%BCn", "pytest-186%20bestanden%20%7C%20100%25%20gr%C3%BCn"])
+    assert any(
+        p in readme_en
+        for p in [
+            "pytest-221%20passed%20%7C%20100%25%20green",
+            "pytest-218%20passed%20%7C%20100%25%20green",
+            "pytest-217%20passed%20%7C%20100%25%20green",
+            "pytest-201%20passed%20%7C%20100%25%20green",
+            "pytest-198%20passed%20%7C%20100%25%20green",
+            "pytest-186%20passed%20%7C%20100%25%20green",
+        ]
+    )
+    assert any(
+        p in readme_de
+        for p in [
+            "pytest-221%20bestanden%20%7C%20100%25%20gr%C3%BCn",
+            "pytest-218%20bestanden%20%7C%20100%25%20gr%C3%BCn",
+            "pytest-217%20bestanden%20%7C%20100%25%20gr%C3%BCn",
+            "pytest-201%20bestanden%20%7C%20100%25%20gr%C3%BCn",
+            "pytest-198%20bestanden%20%7C%20100%25%20gr%C3%BCn",
+            "pytest-186%20bestanden%20%7C%20100%25%20gr%C3%BCn",
+        ]
+    )
 
 
 def test_changelog_recent_pfad_b_entry_20261008() -> None:
@@ -625,12 +689,36 @@ def test_changelog_recent_pfad_b_entry_20261008() -> None:
 def test_badges_recency_and_test_count_20261102() -> None:
     readme_en = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
     readme_de = (PROJECT_ROOT / "README_de.md").read_text(encoding="utf-8")
-    assert any(d in readme_en for d in ["Last--Checked-2026--11--08", "Last--Checked-2026--11--02"])
-    assert any(d in readme_de for d in ["Last--Checked-2026--11--08", "Last--Checked-2026--11--02"])
+    assert any(
+        d in readme_en
+        for d in ["Last--Checked-2026--11--24", "Last--Checked-2026--11--08", "Last--Checked-2026--11--02"]
+    )
+    assert any(
+        d in readme_de
+        for d in ["Last--Checked-2026--11--24", "Last--Checked-2026--11--08", "Last--Checked-2026--11--02"]
+    )
     assert "third--party%20licenses-100%25%20audited%20(2026--11--02)" in readme_en
     assert "drittanbieter--lizenzen-100%25%20gepr%C3%BCft%20(2026--11--02)" in readme_de
-    assert any(p in readme_en for p in ["pytest-201%20passed%20%7C%20100%25%20green", "pytest-198%20passed%20%7C%20100%25%20green"])
-    assert any(p in readme_de for p in ["pytest-201%20bestanden%20%7C%20100%25%20gr%C3%BCn", "pytest-198%20bestanden%20%7C%20100%25%20gr%C3%BCn"])
+    assert any(
+        p in readme_en
+        for p in [
+            "pytest-221%20passed%20%7C%20100%25%20green",
+            "pytest-218%20passed%20%7C%20100%25%20green",
+            "pytest-217%20passed%20%7C%20100%25%20green",
+            "pytest-201%20passed%20%7C%20100%25%20green",
+            "pytest-198%20passed%20%7C%20100%25%20green",
+        ]
+    )
+    assert any(
+        p in readme_de
+        for p in [
+            "pytest-221%20bestanden%20%7C%20100%25%20gr%C3%BCn",
+            "pytest-218%20bestanden%20%7C%20100%25%20gr%C3%BCn",
+            "pytest-217%20bestanden%20%7C%20100%25%20gr%C3%BCn",
+            "pytest-201%20bestanden%20%7C%20100%25%20gr%C3%BCn",
+            "pytest-198%20bestanden%20%7C%20100%25%20gr%C3%BCn",
+        ]
+    )
 
 
 def test_level_1_sbom_currency_20261102() -> None:
@@ -672,3 +760,14 @@ def test_terminal_workflow_asset_exists() -> None:
     content = asset_path.read_text(encoding="utf-8")
     assert "<svg" in content and "</svg>" in content
     assert "safe-start-for-codex" in content
+
+
+def test_policy_p022_files_and_links_20261124() -> None:
+    """Ensure SKILL.md, llms.txt, and llm.txt are shipped and linked per Policy P-022."""
+    readme_en = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+    readme_de = (PROJECT_ROOT / "README_de.md").read_text(encoding="utf-8")
+    pyproject = tomllib.loads((PROJECT_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+
+    assert "SKILL.md" in readme_en and "llm.txt" in readme_en
+    assert "SKILL.md" in readme_de and "llm.txt" in readme_de
+    assert "Agent Skill" in pyproject["project"]["urls"]

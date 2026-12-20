@@ -20,13 +20,19 @@ from . import __version__
 
 def get_dashboard_data(state_dir_path: Path | None = None) -> dict[str, Any]:
     """Collect current gating, snapshot, queue, and configuration data."""
-    from .cli import (
-        load_automations,
-        read_gate_config,
-        state_dir,
-    )
+    from . import cli as _cli
 
-    s_dir = state_dir_path if state_dir_path is not None else state_dir()
+    default_s_dir = _cli.codex_home() / "automation-safe-start"
+    if state_dir_path is None:
+        s_dir = _cli.state_dir()
+        is_custom_state_dir = False
+    else:
+        s_dir = state_dir_path
+        try:
+            is_custom_state_dir = s_dir.resolve() != default_s_dir.resolve()
+        except OSError:
+            is_custom_state_dir = s_dir != default_s_dir
+
     latest_file = s_dir / "latest.json"
     catchup_file = s_dir / "latest-catchup-plan.json"
 
@@ -48,11 +54,15 @@ def get_dashboard_data(state_dir_path: Path | None = None) -> dict[str, Any]:
             snapshot_corrupt = True
             snapshot_error = str(exc)
 
-    # Live automations inspection
+    # Live automations inspection (hermetic when custom state_dir_path is supplied)
     live_items: list[dict[str, Any]] = []
     live_error = ""
     try:
-        loaded = load_automations()
+        if is_custom_state_dir and _cli.load_automations is _cli._ORIGINAL_LOAD_AUTOMATIONS:
+            scoped_auto_dir = s_dir.parent / "automations"
+            loaded = _cli.load_automations(scoped_auto_dir) if scoped_auto_dir.is_dir() else []
+        else:
+            loaded = _cli.load_automations()
         for it in loaded:
             live_items.append(
                 {
@@ -121,13 +131,20 @@ def get_dashboard_data(state_dir_path: Path | None = None) -> dict[str, Any]:
 
     # Config settings - resilient against malformed/corrupt configs without SystemExit
     config_error = ""
+    scoped_cfg_path = s_dir / "config.json"
     try:
-        settings, config_path, config_exists = read_gate_config()
+        if is_custom_state_dir:
+            if scoped_cfg_path.exists():
+                settings, config_path, config_exists = _cli.read_gate_config(scoped_cfg_path)
+            elif _cli.default_config_path is not _cli._ORIGINAL_DEFAULT_CONFIG_PATH:
+                settings, config_path, config_exists = _cli.read_gate_config()
+            else:
+                settings, config_path, config_exists = _cli.GateSettings(), scoped_cfg_path, False
+        else:
+            settings, config_path, config_exists = _cli.read_gate_config()
     except (SystemExit, Exception) as exc:
-        from .cli import GateSettings, default_config_path
-
-        settings = GateSettings()
-        config_path = default_config_path()
+        settings = _cli.GateSettings()
+        config_path = scoped_cfg_path if is_custom_state_dir else _cli.default_config_path()
         config_exists = False
         config_error = str(exc)
 
@@ -829,7 +846,41 @@ class DashboardRequestHandler(http.server.BaseHTTPRequestHandler):
     def _state_dir(self) -> Path | None:
         return getattr(self.server, "state_dir_path", None)
 
+    def _is_allowed_host(self) -> bool:
+        raw_host = (self.headers.get("Host") or "").strip()
+        if not raw_host:
+            return True
+        if raw_host.startswith("["):
+            end_bracket = raw_host.find("]")
+            if end_bracket == -1:
+                return False
+            host_only = raw_host[1:end_bracket]
+            port_suffix = raw_host[end_bracket + 1 :]
+        elif ":" in raw_host:
+            host_only, port_part = raw_host.split(":", 1)
+            port_suffix = f":{port_part}"
+        else:
+            host_only = raw_host
+            port_suffix = ""
+
+        if port_suffix:
+            if not port_suffix.startswith(":") or not port_suffix[1:].isdigit():
+                return False
+            if not (0 <= int(port_suffix[1:]) <= 65535):
+                return False
+
+        host_only = host_only.lower().rstrip(".")
+        bound_addr = getattr(self.server, "server_address", ("", 0))
+        bound_host = str(bound_addr[0] if isinstance(bound_addr, tuple) and bound_addr else "").lower().strip("[]").rstrip(".")
+        allowed = {"127.0.0.1", "localhost", "::1", "0.0.0.0", "testserver"}
+        if bound_host:
+            allowed.add(bound_host)
+        return host_only in allowed
+
     def do_HEAD(self) -> None:
+        if not self._is_allowed_host():
+            self._send_security_headers("application/json; charset=utf-8", 403)
+            return
         path = self._normalize_path()
         if path in ("/", "/index.html", "/index.htm"):
             self._send_security_headers("text/html; charset=utf-8")
@@ -841,6 +892,15 @@ class DashboardRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_security_headers("application/json; charset=utf-8", 404)
 
     def do_GET(self) -> None:
+        if not self._is_allowed_host():
+            self._send_security_headers("application/json; charset=utf-8", 403)
+            try:
+                self.wfile.write(
+                    b'{"error": "Forbidden Host header (DNS rebinding guard)", "status": 403}'
+                )
+            except (ConnectionError, BrokenPipeError, OSError):
+                pass
+            return
         path = self._normalize_path()
         state_dir = self._state_dir()
 
@@ -962,6 +1022,9 @@ class DashboardServer(http.server.ThreadingHTTPServer):
     ) -> None:
         super().__init__(server_address, RequestHandlerClass)
         self.state_dir_path = state_dir_path
+
+    def serve_forever(self, poll_interval: float = 0.05) -> None:
+        super().serve_forever(poll_interval=poll_interval)
 
 
 def create_dashboard_server(

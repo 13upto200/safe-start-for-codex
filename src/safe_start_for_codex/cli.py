@@ -5,19 +5,24 @@ from __future__ import annotations
 import argparse
 import calendar
 import contextlib
+import functools
 import json
 import os
 import re
 import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
 import threading
 import time
+import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, time as day_time, timedelta
 from pathlib import Path
 from typing import Callable, Iterable
+
+from . import __version__
 
 
 CREATE_NO_WINDOW = 0x08000000
@@ -87,22 +92,189 @@ def read_text(path: Path) -> str:
 
 
 def _atomic_write_text(path: Path, text: str, *, newline: str | None = None) -> None:
-    # Bugsweep 20 BUG-A03: atomar schreiben (tmp + os.replace), sonst bleibt bei einem Absturz
-    # mitten im write_text eine korrupte Datei zurueck — latest.json / automation.toml werden
-    # von der Tray-App bzw. dem naechsten Lauf gelesen.
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(text, encoding="utf-8", newline=newline)
-    os.replace(tmp, path)
+    # Crash-durable & concurrency-safe atomic write (unique sibling .tmp + fsync + os.replace).
+    if path.is_symlink():
+        raise OSError(f"Refusing to overwrite symlink target: {path}")
+    if path.exists() and path.is_dir():
+        raise IsADirectoryError(f"Refusing to overwrite directory: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp.{os.getpid()}.{uuid.uuid4().hex[:12]}")
+    try:
+        with open(tmp, "x", encoding="utf-8", newline=newline) as fh:
+            fh.write(text)
+            fh.flush()
+            with contextlib.suppress(OSError):
+                os.fsync(fh.fileno())
+        for attempt in range(8):
+            if path.is_symlink():
+                raise OSError(f"Refusing to overwrite symlink target: {path}")
+            try:
+                os.replace(tmp, path)
+                break
+            except PermissionError:
+                if path.is_dir() or path.is_symlink() or attempt == 7:
+                    raise
+                with contextlib.suppress(OSError):
+                    os.chmod(path, stat.S_IWRITE)
+                time.sleep(0.003 * (attempt + 1))
+    finally:
+        with contextlib.suppress(OSError):
+            if tmp.exists() or tmp.is_symlink():
+                tmp.unlink()
+
+
+def _advance_toml_line_state(
+    line: str, delim: str | None, bracket_depth: int
+) -> tuple[str | None, int]:
+    if (
+        delim is None
+        and '"""' not in line
+        and "'''" not in line
+        and "[" not in line
+        and "]" not in line
+        and "{" not in line
+        and "}" not in line
+    ):
+        return None, bracket_depth
+    if delim is not None and delim not in line:
+        return delim, bracket_depth
+    idx = 0
+    length = len(line)
+    in_single: str | None = None
+    while idx < length:
+        if delim is not None:
+            if delim == '"""' and line[idx] == "\\":
+                idx += 2
+                continue
+            if line.startswith(delim, idx):
+                idx += 3
+                delim = None
+                continue
+            idx += 1
+            continue
+        if in_single is not None:
+            if in_single == '"' and line[idx] == "\\":
+                idx += 2
+                continue
+            if line[idx] == in_single:
+                in_single = None
+            idx += 1
+            continue
+        ch = line[idx]
+        if ch == "#":
+            break
+        if line.startswith('"""', idx):
+            delim = '"""'
+            idx += 3
+            continue
+        if line.startswith("'''", idx):
+            delim = "'''"
+            idx += 3
+            continue
+        if ch in ('"', "'"):
+            in_single = ch
+            idx += 1
+            continue
+        if ch in ("[", "{"):
+            bracket_depth += 1
+        elif ch in ("]", "}"):
+            bracket_depth = max(0, bracket_depth - 1)
+        idx += 1
+    return delim, bracket_depth
+
+
+_TOML_TABLE_HEADER_RE = re.compile(r"^\[\s*\[?[^\[\]]+\]?\s*\](?:\s*#.*)?$")
+_TOML_STD_KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+_TOML_ROOT_DQ_RE = re.compile(r'^\s*([A-Za-z0-9_-]+)\s*=\s*"((?:\\.|[^"\\])*)"(?:\s*#.*)?$')
+_TOML_ROOT_SQ_RE = re.compile(r"^\s*([A-Za-z0-9_-]+)\s*=\s*'([^']*)'(?:\s*#.*)?$")
+_TOML_ROOT_INT_RE = re.compile(r"^\s*([A-Za-z0-9_-]+)\s*=\s*(\d+)(?:\s*#.*)?$")
+
+
+def _scan_root_toml(text: str) -> tuple[list[tuple[int, str, str]], int, bool]:
+    """Scan root-table lines, returning (root_statement_lines, last_root_end_idx, unterminated_multiline)."""
+    lines = text.splitlines(keepends=True)
+    delim: str | None = None
+    bracket_depth = 0
+    in_subtable = False
+    root_lines: list[tuple[int, str, str]] = []
+    last_root_end_idx = -1
+    for line_idx, raw_line in enumerate(lines):
+        if raw_line.endswith("\r\n"):
+            body, eol = raw_line[:-2], "\r\n"
+        elif raw_line.endswith(("\n", "\r")):
+            body, eol = raw_line[:-1], raw_line[-1:]
+        else:
+            body, eol = raw_line, ""
+
+        if delim is not None or bracket_depth > 0:
+            delim, bracket_depth = _advance_toml_line_state(body, delim, bracket_depth)
+            if not in_subtable:
+                last_root_end_idx = line_idx
+            continue
+
+        stripped = body.lstrip()
+        if stripped and not stripped.startswith("#") and _TOML_TABLE_HEADER_RE.match(stripped):
+            in_subtable = True
+            continue
+
+        if not in_subtable and stripped and not stripped.startswith("#"):
+            root_lines.append((line_idx, body, eol))
+            last_root_end_idx = line_idx
+
+        delim, bracket_depth = _advance_toml_line_state(body, delim, bracket_depth)
+    return root_lines, last_root_end_idx, (delim is not None)
+
+
+def _iter_root_toml_lines(text: str) -> list[tuple[int, str, str]]:
+    """Return (line_index, line_body_no_eol, eol) for root-table statements outside multiline values."""
+    return _scan_root_toml(text)[0]
+
+
+@functools.lru_cache(maxsize=256)
+def _parse_root_toml_scalars(text: str) -> tuple[dict[str, str], dict[str, int]]:
+    quoted_map: dict[str, str] = {}
+    int_map: dict[str, int] = {}
+    for _, body, _ in _iter_root_toml_lines(text):
+        if "=" not in body:
+            continue
+        m_dq = _TOML_ROOT_DQ_RE.match(body)
+        if m_dq:
+            quoted_map.setdefault(m_dq.group(1), m_dq.group(2))
+            continue
+        m_sq = _TOML_ROOT_SQ_RE.match(body)
+        if m_sq:
+            quoted_map.setdefault(m_sq.group(1), m_sq.group(2))
+            continue
+        m_int = _TOML_ROOT_INT_RE.match(body)
+        if m_int:
+            int_map.setdefault(m_int.group(1), int(m_int.group(2)))
+    return quoted_map, int_map
 
 
 def quoted_value(text: str, key: str) -> str:
-    match = re.search(rf"^\s*{re.escape(key)}\s*=\s*[\"'](.*?)[\"'](?:\s*#.*)?$", text, re.MULTILINE)
-    return match.group(1) if match else ""
+    if _TOML_STD_KEY_RE.match(key):
+        return _parse_root_toml_scalars(text)[0].get(key, "")
+    dq_re = re.compile(rf'^\s*{re.escape(key)}\s*=\s*"((?:\\.|[^"\\])*)"(?:\s*#.*)?$')
+    sq_re = re.compile(rf"^\s*{re.escape(key)}\s*=\s*'([^']*)'(?:\s*#.*)?$")
+    for _, body, _ in _iter_root_toml_lines(text):
+        m_dq = dq_re.match(body)
+        if m_dq:
+            return m_dq.group(1)
+        m_sq = sq_re.match(body)
+        if m_sq:
+            return m_sq.group(1)
+    return ""
 
 
 def int_value(text: str, key: str) -> int | None:
-    match = re.search(rf"^\s*{re.escape(key)}\s*=\s*(\d+)(?:\s*#.*)?$", text, re.MULTILINE)
-    return int(match.group(1)) if match else None
+    if _TOML_STD_KEY_RE.match(key):
+        return _parse_root_toml_scalars(text)[1].get(key)
+    int_re = re.compile(rf"^\s*{re.escape(key)}\s*=\s*(\d+)(?:\s*#.*)?$")
+    for _, body, _ in _iter_root_toml_lines(text):
+        match = int_re.match(body)
+        if match:
+            return int(match.group(1))
+    return None
 
 
 
@@ -285,13 +457,13 @@ class CatchupReport:
         }
 
 
-def load_automations() -> list[Automation]:
-    root = automations_dir()
+def load_automations(root: Path | None = None) -> list[Automation]:
+    target_root = root if root is not None else automations_dir()
     result: list[Automation] = []
-    if not root.exists():
-        raise SystemExit(f"Automations directory not found: {root}")
+    if not target_root.exists():
+        raise SystemExit(f"Automations directory not found: {target_root}")
 
-    for toml in sorted(root.glob("*/automation.toml")):
+    for toml in sorted(target_root.glob("*/automation.toml")):
         text = read_text(toml)
         automation_id = quoted_value(text, "id") or toml.parent.name
         status = quoted_value(text, "status") or "UNKNOWN"
@@ -309,6 +481,10 @@ def load_automations() -> list[Automation]:
             )
         )
     return result
+
+
+_ORIGINAL_LOAD_AUTOMATIONS = load_automations
+_ORIGINAL_DEFAULT_CONFIG_PATH = default_config_path
 
 
 def resolve_automation_path(path_str: str | Path | None, automation_id: str | None = None) -> Path | None:
@@ -333,31 +509,49 @@ def native_profile(home: Path | None = None) -> bool:
 def set_status(path: Path, status: str) -> bool:
     if native_profile() or native_profile(path.parent.parent.parent):
         raise OSError("Native Codex profile: manage automation state in Codex Desktop.")
-    text = read_text(path)
+    with open(path, "r", encoding="utf-8", errors="replace", newline="") as fh:
+        text = fh.read()
+    root_lines, last_root_end_idx, unterminated = _scan_root_toml(text)
+    if unterminated:
+        raise OSError(f"Malformed TOML (unterminated multiline string): {path}")
     current = quoted_value(text, "status")
     if current == status:
         return False
 
-    if re.search(r"^\s*status\s*=\s*[\"'].*?[\"'](?:\s*#.*)?$", text, re.MULTILINE):
-        text = re.sub(
-            r"^(\s*)status\s*=\s*[\"'].*?[\"'](?:\s*#.*)?$",
-            rf'\1status = "{status}"',
-            text,
-            count=1,
-            flags=re.MULTILINE,
-        )
-    else:
-        text += f'\nstatus = "{status}"\n'
+    default_eol = "\r\n" if "\r\n" in text else "\n"
+    lines = text.splitlines(keepends=True)
 
-    if re.search(r"^\s*updated_at\s*=\s*\d+(?:\s*#.*)?$", text, re.MULTILINE):
-        text = re.sub(
-            r"^(\s*)updated_at\s*=\s*\d+(?:\s*#.*)?$",
-            rf"\1updated_at = {timestamp_ms()}",
-            text,
-            count=1,
-            flags=re.MULTILINE,
-        )
-    _atomic_write_text(path, text, newline="")
+    status_dq_re = re.compile(r'^(\s*)status\s*=\s*"(?:\\.|[^"\\])*"(?:\s*#.*)?$')
+    status_sq_re = re.compile(r"^(\s*)status\s*=\s*'[^']*'(?:\s*#.*)?$")
+    updated_re = re.compile(r"^(\s*)updated_at\s*=\s*\d+(?:\s*#.*)?$")
+
+    status_updated = False
+    for line_idx, body, eol in root_lines:
+        m_status = status_dq_re.match(body) or status_sq_re.match(body)
+        if m_status and not status_updated:
+            indent = m_status.group(1)
+            lines[line_idx] = f'{indent}status = "{status}"{eol or default_eol}'
+            status_updated = True
+            break
+
+    if not status_updated:
+        insert_line = f'status = "{status}"{default_eol}'
+        if last_root_end_idx >= 0:
+            if not lines[last_root_end_idx].endswith(("\n", "\r")):
+                lines[last_root_end_idx] = lines[last_root_end_idx] + default_eol
+            lines.insert(last_root_end_idx + 1, insert_line)
+        else:
+            lines.insert(0, insert_line)
+        root_lines = _scan_root_toml("".join(lines))[0]
+
+    for line_idx, body, eol in root_lines:
+        m_updated = updated_re.match(body)
+        if m_updated:
+            indent = m_updated.group(1)
+            lines[line_idx] = f"{indent}updated_at = {timestamp_ms()}{eol or default_eol}"
+            break
+
+    _atomic_write_text(path, "".join(lines), newline="")
     return True
 
 
@@ -767,9 +961,10 @@ def cleanup_start_blockers(
     return result
 
 
-def parse_rrule(rrule: str) -> dict[str, list[str] | str | int]:
+@functools.lru_cache(maxsize=512)
+def _parse_rrule_cached(rrule: str) -> tuple[tuple[str, tuple[str, ...] | str | int], ...]:
     value = re.sub(r"^\s*RRULE:\s*", "", rrule, flags=re.IGNORECASE).strip()
-    parts: dict[str, list[str] | str | int] = {}
+    parts: dict[str, tuple[str, ...] | str | int] = {}
     for chunk in value.split(";"):
         chunk = chunk.strip()
         if "=" not in chunk:
@@ -783,10 +978,17 @@ def parse_rrule(rrule: str) -> dict[str, list[str] | str | int]:
             except ValueError:
                 parts[key] = 1
         elif "," in raw:
-            parts[key] = [item.strip().upper() for item in raw.split(",") if item.strip()]
+            parts[key] = tuple(item.strip().upper() for item in raw.split(",") if item.strip())
         else:
             parts[key] = raw.upper()
-    return parts
+    return tuple(parts.items())
+
+
+def parse_rrule(rrule: str) -> dict[str, list[str] | str | int]:
+    return {
+        key: list(val) if isinstance(val, tuple) else val
+        for key, val in _parse_rrule_cached(rrule)
+    }
 
 
 def values_as_ints(parts: dict[str, list[str] | str | int], key: str, default: list[int]) -> list[int]:
@@ -801,6 +1003,28 @@ def values_as_ints(parts: dict[str, list[str] | str | int], key: str, default: l
         except ValueError:
             continue
     return result or default
+
+
+def _bounded_rrule_ints(
+    parts: dict[str, list[str] | str | int],
+    key: str,
+    default: list[int],
+    *,
+    valid: Callable[[int], bool],
+) -> list[int] | None:
+    raw = parts.get(key)
+    if raw is None:
+        return list(default)
+    values = raw if isinstance(raw, list) else [raw]
+    result: list[int] = []
+    for item in values:
+        try:
+            parsed = int(str(item))
+        except ValueError:
+            continue
+        if valid(parsed):
+            result.append(parsed)
+    return result or None
 
 
 def allowed_days(parts: dict[str, list[str] | str | int]) -> set[int]:
@@ -825,8 +1049,10 @@ def rrule_next_after(
     if not frequency or frequency not in {"MINUTELY", "HOURLY", "DAILY", "WEEKLY", "MONTHLY", "YEARLY"}:
         return None
     interval = max(1, int(parts.get("INTERVAL") or 1))
-    minutes = values_as_ints(parts, "BYMINUTE", [0])
-    hours = values_as_ints(parts, "BYHOUR", list(range(24)))
+    minutes = _bounded_rrule_ints(parts, "BYMINUTE", [0], valid=lambda m: 0 <= m <= 59)
+    hours = _bounded_rrule_ints(parts, "BYHOUR", list(range(24)), valid=lambda h: 0 <= h <= 23)
+    if minutes is None or hours is None:
+        return None
     days = allowed_days(parts)
     anchor = _align_datetime(dtstart, after) if dtstart is not None else after
 
@@ -982,7 +1208,8 @@ def rrule_effective_period_hours(rrule: str) -> float | None:
 
 
 def _allowed_months(parts: dict[str, list[str] | str | int]) -> set[int]:
-    return set(values_as_ints(parts, "BYMONTH", list(range(1, 13))))
+    bounded = _bounded_rrule_ints(parts, "BYMONTH", list(range(1, 13)), valid=lambda m: 1 <= m <= 12)
+    return set(bounded) if bounded is not None else set()
 
 
 def _allowed_monthdays(
@@ -990,7 +1217,13 @@ def _allowed_monthdays(
     *,
     default_day: int = 1,
 ) -> set[int]:
-    return set(values_as_ints(parts, "BYMONTHDAY", [default_day]))
+    bounded = _bounded_rrule_ints(
+        parts,
+        "BYMONTHDAY",
+        [default_day],
+        valid=lambda d: (-31 <= d <= -1) or (1 <= d <= 31),
+    )
+    return set(bounded) if bounded is not None else set()
 
 
 def _matches_frequency_day(
@@ -1024,12 +1257,20 @@ def _matches_frequency_day(
 
         allowed_monthdays: set[int] = set()
         if has_bymonthday or not has_byday:
-            for d in values_as_ints(parts, "BYMONTHDAY", [start.day]):
+            raw_monthdays = _bounded_rrule_ints(
+                parts,
+                "BYMONTHDAY",
+                [start.day],
+                valid=lambda d: (-31 <= d <= -1) or (1 <= d <= 31),
+            )
+            if raw_monthdays is None:
+                return False
+            for d in raw_monthdays:
                 if d < 0:
                     resolved = days_in_month + 1 + d
                     if 1 <= resolved <= days_in_month:
                         allowed_monthdays.add(resolved)
-                else:
+                elif 1 <= d <= days_in_month:
                     allowed_monthdays.add(d)
 
         if has_byday:
@@ -1056,12 +1297,20 @@ def _matches_frequency_day(
         allowed_monthdays: set[int] = set()
         if has_bymonthday or not has_byday:
             default_day = start.day if (has_bymonthday or "BYMONTH" in parts) else 1
-            for d in values_as_ints(parts, "BYMONTHDAY", [default_day]):
+            raw_monthdays = _bounded_rrule_ints(
+                parts,
+                "BYMONTHDAY",
+                [default_day],
+                valid=lambda d: (-31 <= d <= -1) or (1 <= d <= 31),
+            )
+            if raw_monthdays is None:
+                return False
+            for d in raw_monthdays:
                 if d < 0:
                     resolved = days_in_month + 1 + d
                     if 1 <= resolved <= days_in_month:
                         allowed_monthdays.add(resolved)
-                else:
+                elif 1 <= d <= days_in_month:
                     allowed_monthdays.add(d)
 
         if has_byday:
@@ -1090,8 +1339,10 @@ def rrule_occurrences_between(
     frequency = str(parts.get("FREQ") or "").upper()
     interval = max(int(parts.get("INTERVAL") or 1), 1)
     anchor = _align_datetime(dtstart, start) if dtstart is not None else start
-    minutes = values_as_ints(parts, "BYMINUTE", [0])
-    hours = values_as_ints(parts, "BYHOUR", list(range(24)))
+    minutes = _bounded_rrule_ints(parts, "BYMINUTE", [0], valid=lambda m: 0 <= m <= 59)
+    hours = _bounded_rrule_ints(parts, "BYHOUR", list(range(24)), valid=lambda h: 0 <= h <= 23)
+    if minutes is None or hours is None:
+        return []
     days = allowed_days(parts)
     result: list[datetime] = []
 
@@ -1252,13 +1503,29 @@ def read_observed_runs_from_state(
         notes.append(f"Could not read state DB: {exc}")
         return observed, str(db_path), notes
 
-    matchers = [
-        (
-            item.id,
-            [needle.casefold() for needle in (item.id, item.name) if len(str(needle).strip()) >= 3],
-        )
-        for item in automations
-    ]
+    def _build_title_matcher(raw_needle: object) -> Callable[[str], bool] | None:
+        cleaned = str(raw_needle or "").strip().casefold()
+        if len(cleaned) < 3:
+            return None
+        if len(cleaned) < 6 and cleaned.isalnum():
+            pattern = re.compile(rf"(?<![\w-]){re.escape(cleaned)}(?![\w-])")
+            return lambda hay, p=pattern: p.search(hay) is not None
+        return lambda hay, n=cleaned: n in hay
+
+    matchers: list[tuple[str, list[Callable[[str], bool]]]] = []
+    for item in automations:
+        seen_raw: set[str] = set()
+        preds: list[Callable[[str], bool]] = []
+        for candidate_needle in (item.id, item.name):
+            norm = str(candidate_needle or "").strip().casefold()
+            if not norm or norm in seen_raw:
+                continue
+            seen_raw.add(norm)
+            pred = _build_title_matcher(norm)
+            if pred is not None:
+                preds.append(pred)
+        matchers.append((item.id, preds))
+
     for row in rows:
         title = str(row.get("title") or "").strip() or str(row.get("name") or "").strip()
         haystack = title.casefold()
@@ -1272,8 +1539,8 @@ def read_observed_runs_from_state(
         )
         if timestamp is None:
             continue
-        for automation_id, needles in matchers:
-            if any(needle and needle in haystack for needle in needles):
+        for automation_id, preds in matchers:
+            if any(pred(haystack) for pred in preds):
                 observed.setdefault(automation_id, []).append(
                     ObservedRun(
                         automation_id=automation_id,
@@ -1511,21 +1778,25 @@ class SafeStartGate:
 
     def pause_active(self) -> None:
         active = [item for item in self.items if item.status.upper() == "ACTIVE"]
+        with self.lock:
+            self.tool_paused = []
         for item in active:
+            if self.stop_event.is_set():
+                break
             path = resolve_automation_path(item.path, item.id)
             if path is None:
                 continue
-            item.tool_paused = True
             append_log(self.run_id, "pause", automation_id=item.id, dry_run=self.dry_run)
             if not self.dry_run:
                 try:
                     set_status(path, "PAUSED")
                 except OSError as exc:
                     self.emit(f"Failed to pause {item.id}: {exc}")
-                    item.tool_paused = False
                     continue
-            item.status = "PAUSED"
-        self.tool_paused = [item for item in active if item.tool_paused]
+            with self.lock:
+                item.tool_paused = True
+                item.status = "PAUSED"
+                self.tool_paused.append(item)
         self.emit(f"Found {len(self.items)} automations; paused {len(self.tool_paused)} active automations.")
 
     def release_item(self, item: Automation) -> None:
@@ -1625,6 +1896,9 @@ class SafeStartGate:
             "paused",
             cleanup=self.cleanup_result.to_dict() if self.cleanup_result else None,
         )
+        if self.stop_event.is_set():
+            self.emit("Stopped before launching Codex.")
+            return
 
         if self.launch:
             launch_codex(self.dry_run, self.run_id)
@@ -1814,7 +2088,7 @@ def command_tray(args: argparse.Namespace) -> int:
         notify("Safe Start for Codex", "Original automation state has been restored.")
 
     def on_quit(icon: pystray.Icon, _item: object) -> None:
-        gate.restore("tray-exit")
+        gate.stop_event.set()
         icon.stop()
 
     menu = pystray.Menu(
@@ -1851,17 +2125,29 @@ def command_tray(args: argparse.Namespace) -> int:
         except Exception:
             pass
 
+    tray_threads: list[threading.Thread] = []
+
     def setup(_icon: pystray.Icon) -> None:
         try:
             icon.title = "Safe Start for Codex - " + gate.status_text()[:80]
         except Exception:
             pass
-        threading.Thread(target=worker, name="safe-start-for-codex-worker", daemon=True).start()
-        threading.Thread(target=updater, name="safe-start-for-codex-title", daemon=True).start()
+        worker_thread = threading.Thread(target=worker, name="safe-start-for-codex-worker", daemon=True)
+        updater_thread = threading.Thread(target=updater, name="safe-start-for-codex-title", daemon=True)
+        tray_threads.extend((worker_thread, updater_thread))
+        worker_thread.start()
+        updater_thread.start()
         notify("Safe Start for Codex", "Native scheduler: monitoring only." if native_profile()
                else "Automation gate is running in the tray.")
 
-    icon.run(setup=setup)
+    try:
+        icon.run(setup=setup)
+    finally:
+        gate.stop_event.set()
+        for t in tray_threads:
+            if t.is_alive() and t is not threading.current_thread():
+                t.join(timeout=2.0)
+        gate.restore("tray-exit")
     return 0
 
 
@@ -1887,6 +2173,36 @@ def command_zombie_killer_install(args: argparse.Namespace) -> int:
     return 0 if result.status == "ok" else 1
 
 
+def _positive_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid integer value: {value!r}") from exc
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("value must be >= 1")
+    return parsed
+
+
+def _non_negative_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid integer value: {value!r}") from exc
+    if parsed < 0:
+        raise argparse.ArgumentTypeError("value must be >= 0")
+    return parsed
+
+
+def _port_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid port value: {value!r}") from exc
+    if not (0 <= parsed <= 65535):
+        raise argparse.ArgumentTypeError("port must be between 0 and 65535")
+    return parsed
+
+
 def command_zombie_killer_watch(args: argparse.Namespace) -> int:
     from .zombie_killer_integration import (
         DEFAULT_MIN_AGE_SECONDS,
@@ -1894,11 +2210,18 @@ def command_zombie_killer_watch(args: argparse.Namespace) -> int:
         launch_zombie_killer_watch,
     )
 
+    interval = args.interval if getattr(args, "interval", None) is not None else DEFAULT_WATCH_INTERVAL_SECONDS
+    min_age = args.min_age if getattr(args, "min_age", None) is not None else DEFAULT_MIN_AGE_SECONDS
+    if interval < 1:
+        raise SystemExit("--interval must be >= 1.")
+    if min_age < 0:
+        raise SystemExit("--min-age must be >= 0.")
+
     result = launch_zombie_killer_watch(
-        interval_seconds=args.interval or DEFAULT_WATCH_INTERVAL_SECONDS,
-        min_age_seconds=args.min_age or DEFAULT_MIN_AGE_SECONDS,
+        interval_seconds=interval,
+        min_age_seconds=min_age,
     )
-    if args.json:
+    if getattr(args, "json", False):
         print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
     else:
         print(result.to_text())
@@ -1909,16 +2232,42 @@ def command_zombie_killer_stop(args: argparse.Namespace) -> int:
     from .zombie_killer_integration import stop_zombie_killer_watch
 
     result = stop_zombie_killer_watch()
-    if args.json:
+    if getattr(args, "json", False):
         print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
     else:
         print(result.to_text())
     return 0 if result.status in ("ok", "not-running") else 1
 
 
-def command_status(_: argparse.Namespace) -> int:
+def command_status(args: argparse.Namespace) -> int:
+    as_json = bool(getattr(args, "json", False))
     latest = state_dir() / "latest.json"
     if not latest.exists():
+        if as_json:
+            current_payload: dict[str, object] | None = None
+            current_err = ""
+            try:
+                current_items = load_automations()
+                current_payload = {
+                    "active": sum(1 for item in current_items if item.status.upper() == "ACTIVE"),
+                    "paused": sum(1 for item in current_items if item.status.upper() == "PAUSED"),
+                    "total": len(current_items),
+                }
+            except SystemExit as exc:
+                current_err = str(exc)
+            print(
+                json.dumps(
+                    {
+                        "snapshot_exists": False,
+                        "latest_path": str(latest),
+                        "current": current_payload,
+                        **({"current_error": current_err} if current_err else {}),
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return 1 if current_err else 0
         print("No Safe Start snapshot exists yet.")
         return 0
     # Bugsweep 20 BUG-B3: korrupte/halb-geschriebene latest.json (Absturz, OneDrive-Sync-Konflikt)
@@ -1926,26 +2275,89 @@ def command_status(_: argparse.Namespace) -> int:
     try:
         data = json.loads(latest.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError) as exc:
+        if as_json:
+            print(
+                json.dumps(
+                    {"snapshot_exists": True, "latest_path": str(latest), "error": str(exc)},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return 1
         print(f"Snapshot beschaedigt/unlesbar ({latest}): {exc}")
         return 1
     if not isinstance(data, dict):
+        if as_json:
+            print(
+                json.dumps(
+                    {
+                        "snapshot_exists": True,
+                        "latest_path": str(latest),
+                        "error": "kein JSON-Objekt",
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return 1
         print(f"Snapshot beschaedigt/unlesbar ({latest}): kein JSON-Objekt")
         return 1
     tool_paused_raw = data.get("tool_paused_ids")
     tool_paused_count = len(tool_paused_raw) if isinstance(tool_paused_raw, (list, tuple, set)) else 0
     released_raw = data.get("released_ids")
     released_count = len(released_raw) if isinstance(released_raw, (list, tuple, set)) else 0
-    print(f"Latest snapshot: {latest}")
-    print(f"Run: {data.get('run_id')} | Phase: {data.get('phase')} | Time: {data.get('created_at')}")
-    print(f"Tool-paused: {tool_paused_count}")
-    print(f"Released: {released_count}")
     try:
         current = load_automations()
     except SystemExit as exc:
+        if as_json:
+            print(
+                json.dumps(
+                    {
+                        "snapshot_exists": True,
+                        "latest_path": str(latest),
+                        "run_id": data.get("run_id"),
+                        "phase": data.get("phase"),
+                        "created_at": data.get("created_at"),
+                        "tool_paused": tool_paused_count,
+                        "released": released_count,
+                        "current": None,
+                        "current_error": str(exc),
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return 1
+        print(f"Latest snapshot: {latest}")
+        print(f"Run: {data.get('run_id')} | Phase: {data.get('phase')} | Time: {data.get('created_at')}")
+        print(f"Tool-paused: {tool_paused_count}")
+        print(f"Released: {released_count}")
         print(f"Current state unavailable: {exc}")
         return 1
     active = sum(1 for item in current if item.status.upper() == "ACTIVE")
     paused = sum(1 for item in current if item.status.upper() == "PAUSED")
+    if as_json:
+        print(
+            json.dumps(
+                {
+                    "snapshot_exists": True,
+                    "latest_path": str(latest),
+                    "run_id": data.get("run_id"),
+                    "phase": data.get("phase"),
+                    "created_at": data.get("created_at"),
+                    "tool_paused": tool_paused_count,
+                    "released": released_count,
+                    "current": {"active": active, "paused": paused, "total": len(current)},
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+    print(f"Latest snapshot: {latest}")
+    print(f"Run: {data.get('run_id')} | Phase: {data.get('phase')} | Time: {data.get('created_at')}")
+    print(f"Tool-paused: {tool_paused_count}")
+    print(f"Released: {released_count}")
     print(f"Current state: {active} ACTIVE, {paused} PAUSED, {len(current)} total")
     return 0
 
@@ -1962,9 +2374,31 @@ def command_config_show(args: argparse.Namespace) -> int:
 
 
 def command_config_init(args: argparse.Namespace) -> int:
-    config_path = args.config or default_config_path()
-    write_default_config(config_path, force=args.force)
-    print(f"Config written: {config_path}")
+    as_json = bool(getattr(args, "json", False))
+    config_path = getattr(args, "config", None) or default_config_path()
+    try:
+        write_default_config(config_path, force=bool(getattr(args, "force", False)))
+    except (SystemExit, OSError) as exc:
+        if as_json:
+            print(
+                json.dumps(
+                    {"status": "error", "written": False, "path": str(config_path), "error": str(exc)},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return 1
+        raise
+    if as_json:
+        print(
+            json.dumps(
+                {"status": "ok", "written": True, "path": str(config_path), "settings": GateSettings().to_dict()},
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+    else:
+        print(f"Config written: {config_path}")
     return 0
 
 
@@ -2000,26 +2434,72 @@ def command_catchup_plan(args: argparse.Namespace) -> int:
 
 
 def command_restore_latest(args: argparse.Namespace) -> int:
+    as_json = bool(getattr(args, "json", False))
+    dry_run = bool(getattr(args, "dry_run", False))
     if native_profile():
-        print("Native scheduler: restore automation state in Codex Desktop.")
+        message = "Native scheduler: restore automation state in Codex Desktop."
+        print(json.dumps({"error": message}) if as_json else message)
         return 2
     latest = state_dir() / "latest.json"
     if not latest.exists():
-        print("No snapshot found for restore.")
+        if as_json:
+            print(
+                json.dumps(
+                    {
+                        "status": "missing-snapshot",
+                        "latest_path": str(latest),
+                        "restored": 0,
+                        "error": f"No snapshot found for restore: {latest}",
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            print("No snapshot found for restore.")
         return 1
     # Bugsweep 20 BUG-B3: korrupte latest.json -> lesbare Meldung statt unkontrolliertem Crash.
     try:
         data = json.loads(latest.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError) as exc:
-        print(f"Snapshot beschaedigt/unlesbar ({latest}): {exc}")
+        if as_json:
+            print(
+                json.dumps(
+                    {"status": "error", "latest_path": str(latest), "error": str(exc)},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            print(f"Snapshot beschaedigt/unlesbar ({latest}): {exc}")
         return 1
     if not isinstance(data, dict):
-        print(f"Snapshot beschaedigt/unlesbar ({latest}): kein JSON-Objekt")
+        if as_json:
+            print(
+                json.dumps(
+                    {"status": "error", "latest_path": str(latest), "error": "kein JSON-Objekt"},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            print(f"Snapshot beschaedigt/unlesbar ({latest}): kein JSON-Objekt")
         return 1
     restored = 0
+    restored_ids: list[str] = []
+    errors: list[dict[str, str]] = []
     items = data.get("items")
     if not isinstance(items, list):
-        print(f"Snapshot enthaelt keine gueltige Automationsliste ({latest})")
+        if as_json:
+            print(
+                json.dumps(
+                    {"status": "error", "latest_path": str(latest), "error": "keine gueltige Automationsliste"},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            print(f"Snapshot enthaelt keine gueltige Automationsliste ({latest})")
         return 1
 
     run_id = str(data.get("run_id") or local_now().strftime("%Y%m%d-%H%M%S"))
@@ -2033,41 +2513,72 @@ def command_restore_latest(args: argparse.Namespace) -> int:
         original = str(row.get("original_status") or "")
         path = resolve_automation_path(row.get("path"), item_id)
         if original.upper() == "ACTIVE" and path is not None:
-            if not args.dry_run:
+            if not dry_run:
                 try:
                     changed = set_status(path, original)
                 except OSError as exc:
-                    print(f"[restore] Failed to restore {item_id}: {exc}")
+                    errors.append({"id": item_id, "path": str(path), "error": str(exc)})
+                    if not as_json:
+                        print(f"[restore] Failed to restore {item_id}: {exc}")
                     continue
                 if changed:
-                    print(f"[restore] {item_id} -> {original}")
+                    if not as_json:
+                        print(f"[restore] {item_id} -> {original}")
                     restored += 1
+                    if item_id:
+                        restored_ids.append(item_id)
                 row["status"] = original
                 row["tool_paused"] = False
                 row["released"] = True
                 if item_id:
                     released_ids.add(item_id)
             else:
-                print(f"[restore] Would restore {item_id} -> {original}")
+                if not as_json:
+                    print(f"[restore] Would restore {item_id} -> {original}")
                 restored += 1
+                if item_id:
+                    restored_ids.append(item_id)
 
-    if not args.dry_run and restored > 0:
-        data["phase"] = "restored"
+    if not dry_run and restored > 0:
+        data["phase"] = "restored" if not errors else "partial-restore"
         data["released_ids"] = sorted(released_ids)
         payload = json.dumps(data, ensure_ascii=False, indent=2)
         _atomic_write_text(latest, payload)
         snapshot_path = state_dir() / f"{run_id}-restored.json"
         _atomic_write_text(snapshot_path, payload)
-        append_log(run_id, "restore_latest", restored=restored, dry_run=args.dry_run)
+        append_log(run_id, "restore_latest", restored=restored, dry_run=dry_run, errors=len(errors))
 
-    print(f"Restored {restored} tool-paused automations from {latest}")
-    return 0
+    if as_json:
+        out_payload: dict[str, object] = {
+            "status": "error" if errors else "ok",
+            "latest_path": str(latest),
+            "dry_run": dry_run,
+            "restored": restored,
+            "restored_ids": restored_ids,
+        }
+        if errors:
+            out_payload["error"] = f"Failed to restore {len(errors)} automation(s)."
+            out_payload["errors"] = errors
+        print(json.dumps(out_payload, ensure_ascii=False, indent=2))
+    else:
+        print(f"Restored {restored} tool-paused automations from {latest}")
+    return 1 if errors else 0
 
 
-def command_backup(_: argparse.Namespace) -> int:
+def command_backup(args: argparse.Namespace) -> int:
+    as_json = bool(getattr(args, "json", False))
     root = automations_dir()
     if not root.exists():
-        print(f"Automations directory not found: {root}")
+        if as_json:
+            print(
+                json.dumps(
+                    {"status": "error", "error": f"Automations directory not found: {root}"},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            print(f"Automations directory not found: {root}")
         return 1
     s_dir = state_dir()
     base_name = "manual-backup-" + local_now().strftime("%Y%m%d-%H%M%S")
@@ -2081,15 +2592,23 @@ def command_backup(_: argparse.Namespace) -> int:
     except OSError as exc:
         if dest.exists():
             shutil.rmtree(dest, ignore_errors=True)
-        print(f"Backup failed: {exc}")
+        if as_json:
+            print(json.dumps({"status": "error", "error": str(exc)}, ensure_ascii=False, indent=2))
+        else:
+            print(f"Backup failed: {exc}")
         return 1
-    print(f"Backup created: {dest}")
+    if as_json:
+        print(json.dumps({"status": "ok", "backup_dir": str(dest), "source_dir": str(root)}, ensure_ascii=False, indent=2))
+    else:
+        print(f"Backup created: {dest}")
     return 0
-
 
 
 def command_dashboard(args: argparse.Namespace) -> int:
     from .dashboard import run_dashboard
+
+    if not (0 <= int(args.port) <= 65535):
+        raise SystemExit("--port must be between 0 and 65535.")
 
     return run_dashboard(
         host=args.host,
@@ -2122,6 +2641,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Unofficial Windows startup gate for Codex Desktop automations."
     )
+    parser.add_argument("--version", action="version", version=f"safe-start-for-codex {__version__}")
     sub = parser.add_subparsers(dest="command")
 
     start = sub.add_parser("start", help="Foreground run with restore on process exit.")
@@ -2138,6 +2658,7 @@ def build_parser() -> argparse.ArgumentParser:
     dry.set_defaults(dry_run=True, launch=False, restore_on_exit=True, func=command_start)
 
     status = sub.add_parser("status", help="Show latest snapshot and current ACTIVE/PAUSED state.")
+    status.add_argument("--json", action="store_true", help="Emit machine-readable JSON output.")
     status.set_defaults(func=command_status)
 
     config_show = sub.add_parser("config-show", help="Show the resolved Safe Start configuration.")
@@ -2147,6 +2668,7 @@ def build_parser() -> argparse.ArgumentParser:
     config_init = sub.add_parser("config-init", help="Write a default Safe Start config.json.")
     config_init.add_argument("--config", type=Path, default=None)
     config_init.add_argument("--force", action="store_true")
+    config_init.add_argument("--json", action="store_true", help="Emit machine-readable JSON output.")
     config_init.set_defaults(func=command_config_init)
 
     catchup = sub.add_parser(
@@ -2160,9 +2682,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     restore = sub.add_parser("restore-latest", help="Restore only automations paused by this tool.")
     restore.add_argument("--dry-run", action="store_true")
+    restore.add_argument("--json", action="store_true", help="Emit machine-readable JSON output.")
     restore.set_defaults(func=command_restore_latest)
 
     backup = sub.add_parser("backup", help="Create a manual backup of automation TOML files.")
+    backup.add_argument("--json", action="store_true", help="Emit machine-readable JSON output.")
     backup.set_defaults(func=command_backup)
 
     dashboard = sub.add_parser(
@@ -2170,7 +2694,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Launch a lightweight local web dashboard for live monitoring of gating states and release queues.",
     )
     dashboard.add_argument("--host", default="127.0.0.1", help="Host interface to bind (default: 127.0.0.1).")
-    dashboard.add_argument("--port", type=int, default=8765, help="Port to listen on (default: 8765).")
+    dashboard.add_argument("--port", type=_port_int, default=8765, help="Port to listen on (default: 8765).")
     dashboard.add_argument("--open-browser", action="store_true", help="Automatically open default web browser.")
     dashboard.set_defaults(func=command_dashboard)
 
@@ -2196,8 +2720,8 @@ def build_parser() -> argparse.ArgumentParser:
         "zombie-killer-watch",
         help="Launch zombie-killer-tray as its own watch subprocess (orphaned MCP/language-server processes). Windows-only.",
     )
-    zombie_killer_watch.add_argument("--interval", type=int, default=None)
-    zombie_killer_watch.add_argument("--min-age", type=int, default=None)
+    zombie_killer_watch.add_argument("--interval", type=_positive_int, default=None)
+    zombie_killer_watch.add_argument("--min-age", type=_non_negative_int, default=None)
     zombie_killer_watch.add_argument("--json", action="store_true")
     zombie_killer_watch.set_defaults(func=command_zombie_killer_watch)
 

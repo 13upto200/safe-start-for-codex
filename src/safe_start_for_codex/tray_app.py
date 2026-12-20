@@ -29,8 +29,14 @@ def _load_main():
     return cli_main
 
 
+def _default_startup_log_dir() -> Path:
+    codex_root = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    return codex_root / "automation-safe-start" / "logs"
+
+
 def _log_startup_error(message: str) -> None:
-    log_root = Path(os.environ.get("SAFE_START_LOG_DIR") or r"C:\_Local_DEV\codex-safe-start\logs")
+    env_dir = os.environ.get("SAFE_START_LOG_DIR")
+    log_root = Path(env_dir) if env_dir else _default_startup_log_dir()
     try:
         log_root.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
