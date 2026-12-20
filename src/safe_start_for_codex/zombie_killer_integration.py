@@ -30,8 +30,8 @@ from .cli import codex_home, no_window_kwargs
 # T-20260926-212716751: zombie-killer-tray#4 (src/-Paketierung) merged as 039b4f2.
 ZOMBIE_KILLER_PACKAGE_SPEC = (
     "zombie-killer-tray @ "
-    "git+https://github.com/dev-bricks/zombie-killer-tray.git"
-    "@039b4f2c7acd69063b39d6168c757b0b2fca2438"
+    "git+https://github.com/13upto200/zombie-killer-tray.git"
+    "@26a9f38e58448191e27a62780e724ff93a9cecfa"
 )
 ZOMBIE_KILLER_SOURCE_ENV = "SAFE_START_ZOMBIE_KILLER_SOURCE"
 DEFAULT_WATCH_INTERVAL_SECONDS = 600

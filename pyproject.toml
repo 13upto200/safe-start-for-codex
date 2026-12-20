@@ -79,7 +79,7 @@ build = [
 # itself requires >=3.12 -- review finding: without this marker, the CI
 # matrix's 3.11 leg would try and fail to install it).
 zombie-killer = [
-  "zombie-killer-tray @ git+https://github.com/dev-bricks/zombie-killer-tray.git@039b4f2c7acd69063b39d6168c757b0b2fca2438 ; sys_platform == 'win32' and python_version >= '3.12'",
+  "zombie-killer-tray @ git+https://github.com/13upto200/zombie-killer-tray.git@26a9f38e58448191e27a62780e724ff93a9cecfa ; sys_platform == 'win32' and python_version >= '3.12'",
   # Declared explicitly (not just hoped-for transitively via
   # zombie-killer-tray) -- stop_zombie_killer_watch()/launch's double-start
   # guard fail-closed without it, so it must not be an implicit assumption.
@@ -90,24 +90,24 @@ zombie-killer = [
 safe-start-for-codex = "safe_start_for_codex.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/dev-bricks/safe-start-for-codex"
-Documentation = "https://github.com/dev-bricks/safe-start-for-codex#readme"
-Repository = "https://github.com/dev-bricks/safe-start-for-codex"
-Issues = "https://github.com/dev-bricks/safe-start-for-codex/issues"
-"Bug Tracker" = "https://github.com/dev-bricks/safe-start-for-codex/issues"
-Changelog = "https://github.com/dev-bricks/safe-start-for-codex/blob/main/CHANGELOG.md"
-Security = "https://github.com/dev-bricks/safe-start-for-codex/security/advisories"
+Homepage = "https://github.com/13upto200/safe-start-for-codex"
+Documentation = "https://github.com/13upto200/safe-start-for-codex#readme"
+Repository = "https://github.com/13upto200/safe-start-for-codex"
+Issues = "https://github.com/13upto200/safe-start-for-codex/issues"
+"Bug Tracker" = "https://github.com/13upto200/safe-start-for-codex/issues"
+Changelog = "https://github.com/13upto200/safe-start-for-codex/blob/main/CHANGELOG.md"
+Security = "https://github.com/13upto200/safe-start-for-codex/security/advisories"
 "Parent Organization" = "https://github.com/dev-bricks"
 "Umbrella Ecosystem" = "https://github.com/open-bricks"
-"Third-Party Licenses" = "https://github.com/dev-bricks/safe-start-for-codex/blob/main/THIRD_PARTY_LICENSES.md"
-Notice = "https://github.com/dev-bricks/safe-start-for-codex/blob/main/NOTICE"
-"Marketing Log" = "https://github.com/dev-bricks/safe-start-for-codex/blob/main/MARKETING-LOG.txt"
-"LLM Ready" = "https://github.com/dev-bricks/safe-start-for-codex/blob/main/llms.txt"
-"Agent Skill" = "https://github.com/dev-bricks/safe-start-for-codex/blob/main/SKILL.md"
-Contributing = "https://github.com/dev-bricks/safe-start-for-codex/blob/main/CONTRIBUTING.md"
-"Plain-Text License" = "https://github.com/dev-bricks/safe-start-for-codex/blob/main/LICENSE"
-"Plain-Text Licenses" = "https://github.com/dev-bricks/safe-start-for-codex/blob/main/THIRD_PARTY_LICENSES.txt"
-"Level 1 SBOM" = "https://github.com/dev-bricks/safe-start-for-codex/blob/main/THIRD_PARTY_LICENSES.txt"
+"Third-Party Licenses" = "https://github.com/13upto200/safe-start-for-codex/blob/main/THIRD_PARTY_LICENSES.md"
+Notice = "https://github.com/13upto200/safe-start-for-codex/blob/main/NOTICE"
+"Marketing Log" = "https://github.com/13upto200/safe-start-for-codex/blob/main/MARKETING-LOG.txt"
+"LLM Ready" = "https://github.com/13upto200/safe-start-for-codex/blob/main/llms.txt"
+"Agent Skill" = "https://github.com/13upto200/safe-start-for-codex/blob/main/SKILL.md"
+Contributing = "https://github.com/13upto200/safe-start-for-codex/blob/main/CONTRIBUTING.md"
+"Plain-Text License" = "https://github.com/13upto200/safe-start-for-codex/blob/main/LICENSE"
+"Plain-Text Licenses" = "https://github.com/13upto200/safe-start-for-codex/blob/main/THIRD_PARTY_LICENSES.txt"
+"Level 1 SBOM" = "https://github.com/13upto200/safe-start-for-codex/blob/main/THIRD_PARTY_LICENSES.txt"
 
 
 [tool.hatch.metadata]
