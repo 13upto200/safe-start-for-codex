@@ -40,6 +40,21 @@ def _log_startup_error(message: str) -> None:
 
 def run() -> int:
     try:
+        if sys.argv[1:] == ["--diagnose"]:
+            import json
+            from safe_start_for_codex import cli
+
+            processes = cli.windows_processes()
+            if not processes:
+                raise RuntimeError("Process snapshot unavailable")
+            roles = [cli.process_type(p) for p in cli.find_codex_processes_by_executable(processes)]
+            log_dir = Path(os.environ.get("SAFE_START_LOG_DIR") or cli.state_dir())
+            log_dir.mkdir(parents=True, exist_ok=True)
+            stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+            with (log_dir / f"diagnose-{stamp}.json").open("x", encoding="utf-8") as log:
+                json.dump({"native": cli.native_profile(), "roles": roles,
+                           "automations": len(cli.load_automations())}, log)
+            return 0
         code = int(_load_main()(["tray"]))
     except BaseException:  # noqa: BLE001 - windowed EXEs need a visible breadcrumb.
         _log_startup_error(traceback.format_exc())

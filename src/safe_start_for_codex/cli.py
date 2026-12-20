@@ -323,7 +323,16 @@ def resolve_automation_path(path_str: str | Path | None, automation_id: str | No
     return None
 
 
+def native_profile(home: Path | None = None) -> bool:
+    root = home or codex_home()
+    return any((root / name).exists() for name in (
+        ".codex-global-state.sqlite", "sqlite/codex.db",
+    ))
+
+
 def set_status(path: Path, status: str) -> bool:
+    if native_profile() or native_profile(path.parent.parent.parent):
+        raise OSError("Native Codex profile: manage automation state in Codex Desktop.")
     text = read_text(path)
     current = quoted_value(text, "status")
     if current == status:
@@ -546,6 +555,14 @@ TYPE_PATTERN = re.compile(r"--type=([a-z0-9-]+)")
 
 
 def process_type(process: ProcessInfo) -> str:
+    cmd = process.command_line.lower()
+    if process.name.lower() == "codex.exe":
+        for role in ("exec-server", "app-server"):
+            if re.search(r'(?:^|\s)' + role + r'(?:\s|$)', cmd):
+                return role
+        exe = _normalise_path(process.executable or cmd.split('" ')[0])
+        if exe.endswith(r"\app\resources\codex.exe"):
+            return "runtime-helper"
     match = TYPE_PATTERN.search(process.command_line)
     return match.group(1) if match else "main"
 
@@ -594,6 +611,8 @@ def is_companion_orphan(process: ProcessInfo, *, min_age_seconds: int = 300) -> 
     executable = _normalise_path(process.executable or "")
     full = f"{executable} {command_line}"
 
+    if _matches_store_process_path(executable) or _matches_store_process_path(command_line):
+        return False
     if "app-server" not in command_line:
         return False
     if "--analytics-default-enabled" in command_line:
@@ -653,6 +672,9 @@ def cleanup_start_blockers(
     # Wirkt konservativ (lieber nichts killen), ist aber evtl. unvollstaendig. Semantik bewusst belassen.
     if not renderer_present:
         for main in mains:
+            # Never reap a Store tree during launch or while its helpers are alive.
+            if _matches_store_process_path(main.executable or main.command_line):
+                continue
             subtree = tree_pids(main.pid, all_processes)
             has_renderer = any(
                 pid in codex_by_pid and process_type(codex_by_pid[pid]) == "renderer"
@@ -678,6 +700,10 @@ def cleanup_start_blockers(
         dry_run=not execute,
     )
     append_log(run_id, "startup_cleanup_scan", **result.to_dict())
+
+    if not all_processes or native_profile():
+        result.messages.append("No cleanup: native scheduler or unavailable process snapshot.")
+        return result
 
     if os.name != "nt":
         result.messages.append("Startup cleanup is only active on Windows.")
@@ -1531,7 +1557,7 @@ class SafeStartGate:
         if stop:
             self.stop_event.set()
         with self.lock:
-            if self.restored or self.completed:
+            if native_profile() or self.restored or self.completed:
                 return
             restored = 0
             for item in self.tool_paused:
@@ -1574,6 +1600,17 @@ class SafeStartGate:
             return f"{released}/{paused} released, {remaining} still gated. Last status: {self.last_message}"
 
     def run(self) -> None:
+        if native_profile():
+            self.completed = True
+            snapshot = windows_processes()
+            if not snapshot:
+                self.emit("Process snapshot unavailable. No action taken.")
+                return
+            running = find_codex_processes_by_executable(snapshot)
+            if self.launch and not running and not self.stop_event.is_set():
+                launch_codex(self.dry_run, self.run_id)
+            self.emit("Native Codex scheduler: schedules unchanged, automatic cleanup disabled.")
+            return
         self.emit("Startup gate is running.")
         if self.cleanup:
             self.cleanup_result = cleanup_start_blockers(execute=not self.dry_run, run_id=self.run_id)
@@ -1821,7 +1858,8 @@ def command_tray(args: argparse.Namespace) -> int:
             pass
         threading.Thread(target=worker, name="safe-start-for-codex-worker", daemon=True).start()
         threading.Thread(target=updater, name="safe-start-for-codex-title", daemon=True).start()
-        notify("Safe Start for Codex", "Automation gate is running in the tray.")
+        notify("Safe Start for Codex", "Native scheduler: monitoring only." if native_profile()
+               else "Automation gate is running in the tray.")
 
     icon.run(setup=setup)
     return 0
@@ -1962,6 +2000,9 @@ def command_catchup_plan(args: argparse.Namespace) -> int:
 
 
 def command_restore_latest(args: argparse.Namespace) -> int:
+    if native_profile():
+        print("Native scheduler: restore automation state in Codex Desktop.")
+        return 2
     latest = state_dir() / "latest.json"
     if not latest.exists():
         print("No snapshot found for restore.")

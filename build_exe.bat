@@ -16,6 +16,13 @@ set "DIST_DIR=C:\_Local_DEV\codex-safe-start\bin"
 set "WORK_DIR=C:\_Local_DEV\codex_build\safe-start-for-codex"
 set "SPEC_DIR=C:\_Local_DEV\codex_build\safe-start-for-codex-spec"
 
+if not exist "%SCANNER%" set "SCANNER=%USERPROFILE%\OneDrive\.TOPICS\.SOFTWARE\_tools\build_exclude_scanner.py"
+if not exist "%SCANNER%" exit /b 1
+if defined SAFE_BUILD_ROOT (
+    set "DIST_DIR=%SAFE_BUILD_ROOT%\dist"
+    set "WORK_DIR=%SAFE_BUILD_ROOT%\work"
+    set "SPEC_DIR=%SAFE_BUILD_ROOT%\spec"
+)
 python -m compileall -q src tests
 if errorlevel 1 pause & exit /b 1
 
@@ -28,7 +35,7 @@ if exist "%SCANNER%" (
   echo [build] Auto-Excludes: !EXCLUDES!
 )
 
-python -m pip install --upgrade "pyinstaller>=6.0" "pillow>=12.2.0" "pystray>=0.19"
+if not "%SAFE_PREPARED_ENV%"=="1" python -m pip install --upgrade "pyinstaller>=6.0" "pillow>=12.2.0" "pystray>=0.19"
 if errorlevel 1 pause & exit /b 1
 
 python -m PyInstaller --noconfirm --clean --onefile --windowed ^
@@ -36,6 +43,8 @@ python -m PyInstaller --noconfirm --clean --onefile --windowed ^
   --icon "%PROJECT_ROOT%\assets\codex_safe_start.ico" ^
   --add-data "%PROJECT_ROOT%\assets\codex_safe_start.ico;." ^
   --paths "%PROJECT_ROOT%\src" ^
+  --hidden-import safe_start_for_codex.cli ^
+  --hidden-import zombie_killer_tray.killer ^
   --collect-submodules pystray ^
   --collect-submodules PIL ^
   --hidden-import pystray._win32 ^
