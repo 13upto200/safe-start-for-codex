@@ -29,6 +29,8 @@ if errorlevel 1 pause & exit /b 1
 REM Keep the build isolated from unrelated projects that may be present in the parent shell.
 set "PYTHONPATH=%PROJECT_ROOT%\src"
 
+set "LOCAL_WHEELS="
+if defined CODEX_COMPAT_WHEELS set LOCAL_WHEELS=--add-data "%CODEX_COMPAT_WHEELS%;compat_wheels"
 set "EXCLUDES="
 if exist "%SCANNER%" (
   for /f "delims=" %%E in ('python "%SCANNER%" --project "%PROJECT_ROOT%" --emit pyinstaller') do set "EXCLUDES=%%E"
@@ -48,6 +50,7 @@ python -m PyInstaller --noconfirm --clean --onefile --windowed ^
   --collect-submodules pystray ^
   --collect-submodules PIL ^
   --hidden-import pystray._win32 ^
+  %LOCAL_WHEELS% ^
   %EXCLUDES% ^
   --distpath "%DIST_DIR%" ^
   --workpath "%WORK_DIR%" ^

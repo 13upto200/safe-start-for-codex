@@ -10,7 +10,11 @@ def test_store_helpers_have_no_renderer_of_their_own(monkeypatch, tmp_path, role
     monkeypatch.setattr(cli, "windows_processes", lambda: [proc])
     monkeypatch.setattr(cli, "codex_user_data_dir", lambda: tmp_path)
     assert cli.process_type(proc) != "main"
-    assert not cli.cleanup_start_blockers(execute=False, run_id="test").zombie_pids
+    monkeypatch.setattr(cli, "kill_process_tree", lambda pid: pytest.fail("unexpected termination"))
+    lock = tmp_path / "lockfile"
+    lock.touch()
+    result = cli.cleanup_start_blockers(execute=True, run_id="test")
+    assert not result.zombie_pids and not result.stale_lockfile and lock.exists()
 
 
 def test_native_gate_never_pauses_or_cleans(monkeypatch, tmp_path):

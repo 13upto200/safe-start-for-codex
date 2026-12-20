@@ -879,7 +879,7 @@ def cleanup_start_blockers(
 
     lockfile = codex_user_data_dir() / "lockfile"
     all_mains_are_zombies = bool(mains) and set(process.pid for process in mains) <= set(zombie_pids)
-    stale_lockfile = lockfile.exists() and (not mains or all_mains_are_zombies)
+    stale_lockfile = lockfile.exists() and (not codex_processes or all_mains_are_zombies)
     companion_orphans = [
         process
         for process in all_processes
@@ -920,7 +920,7 @@ def cleanup_start_blockers(
 
     all_mains_killed = bool(mains) and set(process.pid for process in mains) <= set(result.killed_pids)
     should_remove_lockfile = lockfile.exists() and (
-        not mains or (execute and all_mains_killed)
+        not codex_processes or (execute and all_mains_killed)
     )
     if not execute:
         if stale_lockfile:
