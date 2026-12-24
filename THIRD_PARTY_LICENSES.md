@@ -24,7 +24,7 @@ Furthermore, `safe-start-for-codex` guarantees:
 7. **Atomic TOML Serialization (INV-INTEG-07):** Configuration modifications use temporary staging files and atomic renames to prevent partial or corrupted file states.
 8. **Fail-Closed Diagnostics (INV-FAIL-08):** Corrupted configurations or unhandled filesystem states log descriptive diagnostics and halt cleanly without mutating active configurations.
 9. **Cross-Platform Operating Parity (INV-PLAT-09):** Windows-targeted production execution accompanied by multi-OS source parsing smoke test suites across Linux and macOS.
-10. **Dual Security Response & Triage SLA (INV-SLA-10):** Strict 48-hour acknowledgment and 5-business-day triage commitment via canonical security reporting channels (`security@open-bricks.org`, `security@dev-bricks.org`, `security@ellmos.ai`).
+10. **Dual Security Response & Triage SLA (INV-SLA-10):** 48-hour acknowledgment and 5-business-day triage goal via canonical security reporting channels (`kontakt@lukas-geiger-ai.de`).
 
 ---
 

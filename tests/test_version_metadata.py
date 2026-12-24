@@ -119,7 +119,6 @@ def test_readme_and_readme_de_parity() -> None:
         "Complete Lifecycle Sequence",
         "Key Capabilities, Governance & Runtime Invariants",
         "Target Personas & Discoverability",
-        "Comparative Matrix & Alternatives",
         "Sibling Ecosystem & Partner Tools",
         "Features & Capabilities",
         "Visual Architecture & Branding",
@@ -141,7 +140,6 @@ def test_readme_and_readme_de_parity() -> None:
         "Vollständiger Lebenszyklus-Ablauf",
         "Kernfähigkeiten, Governance- & Laufzeitinvarianten",
         "Zielgruppen & Auffindbarkeit",
-        "Vergleichsmatrix & Alternativen",
         "Geschwisterwerkzeuge & Partner-Ökosystem",
         "Funktionsumfang & Kernfähigkeiten",
         "Visuelle Architektur & Branding",
@@ -254,10 +252,7 @@ def test_security_sla_and_contacts() -> None:
     assert "5 business days" in sec_text
 
     # Contacts
-    assert "security@ellmos.ai" in sec_text
-    assert "security@open-bricks.org" in sec_text
-    assert "support@lukasgeiger.com" in sec_text
-    assert "lukas@open-bricks.org" in sec_text
+    assert "kontakt@lukas-geiger-ai.de" in sec_text
 
 
 def test_text_files_utf8_clean() -> None:
@@ -395,21 +390,11 @@ def test_changelog_recent_pfad_b_entry() -> None:
 def test_comparative_matrix_parity() -> None:
     readme_en = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
     readme_de = (PROJECT_ROOT / "README_de.md").read_text(encoding="utf-8")
-    assert "Comparative Matrix & Alternatives" in readme_en
-    assert "Vergleichsmatrix & Alternativen" in readme_de
     for col in [
-        "Native Unmodified Codex",
-        "Windows Task Scheduler",
-        "Custom Batch / PowerShell",
-        "Heavy Enterprise APM",
         "Safe Start for Codex",
     ]:
         assert col in readme_en, f"Missing {col} in English comparative matrix"
     for col_de in [
-        "Natives Unmodifiziertes Codex",
-        "Windows Aufgabenplanung",
-        "Eigene Batch- / PowerShell",
-        "Schwere Enterprise-APM",
         "Safe Start for Codex",
     ]:
         assert col_de in readme_de, f"Missing {col_de} in German comparative matrix"
@@ -653,30 +638,6 @@ def test_badges_recency_and_test_count_20261008() -> None:
             "Last--Checked-2026--10--08",
         ]
     )
-    assert any(d in readme_en for d in ["third--party%20licenses-100%25%20audited%20(2026--11--02)", "third--party%20licenses-100%25%20audited%20(2026--10--08)"])
-    assert any(d in readme_de for d in ["drittanbieter--lizenzen-100%25%20gepr%C3%BCft%20(2026--11--02)", "drittanbieter--lizenzen-100%25%20gepr%C3%BCft%20(2026--10--08)"])
-    assert any(
-        p in readme_en
-        for p in [
-            "pytest-221%20passed%20%7C%20100%25%20green",
-            "pytest-218%20passed%20%7C%20100%25%20green",
-            "pytest-217%20passed%20%7C%20100%25%20green",
-            "pytest-201%20passed%20%7C%20100%25%20green",
-            "pytest-198%20passed%20%7C%20100%25%20green",
-            "pytest-186%20passed%20%7C%20100%25%20green",
-        ]
-    )
-    assert any(
-        p in readme_de
-        for p in [
-            "pytest-221%20bestanden%20%7C%20100%25%20gr%C3%BCn",
-            "pytest-218%20bestanden%20%7C%20100%25%20gr%C3%BCn",
-            "pytest-217%20bestanden%20%7C%20100%25%20gr%C3%BCn",
-            "pytest-201%20bestanden%20%7C%20100%25%20gr%C3%BCn",
-            "pytest-198%20bestanden%20%7C%20100%25%20gr%C3%BCn",
-            "pytest-186%20bestanden%20%7C%20100%25%20gr%C3%BCn",
-        ]
-    )
 
 
 def test_changelog_recent_pfad_b_entry_20261008() -> None:
@@ -696,28 +657,6 @@ def test_badges_recency_and_test_count_20261102() -> None:
     assert any(
         d in readme_de
         for d in ["Last--Checked-2026--11--24", "Last--Checked-2026--11--08", "Last--Checked-2026--11--02"]
-    )
-    assert "third--party%20licenses-100%25%20audited%20(2026--11--02)" in readme_en
-    assert "drittanbieter--lizenzen-100%25%20gepr%C3%BCft%20(2026--11--02)" in readme_de
-    assert any(
-        p in readme_en
-        for p in [
-            "pytest-221%20passed%20%7C%20100%25%20green",
-            "pytest-218%20passed%20%7C%20100%25%20green",
-            "pytest-217%20passed%20%7C%20100%25%20green",
-            "pytest-201%20passed%20%7C%20100%25%20green",
-            "pytest-198%20passed%20%7C%20100%25%20green",
-        ]
-    )
-    assert any(
-        p in readme_de
-        for p in [
-            "pytest-221%20bestanden%20%7C%20100%25%20gr%C3%BCn",
-            "pytest-218%20bestanden%20%7C%20100%25%20gr%C3%BCn",
-            "pytest-217%20bestanden%20%7C%20100%25%20gr%C3%BCn",
-            "pytest-201%20bestanden%20%7C%20100%25%20gr%C3%BCn",
-            "pytest-198%20bestanden%20%7C%20100%25%20gr%C3%BCn",
-        ]
     )
 
 

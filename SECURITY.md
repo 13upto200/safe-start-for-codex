@@ -1,5 +1,9 @@
 # Security Policy
 
+> **Response times:** This is a small open-source project. All response times named in this repository are goals, not commitments.
+>
+> **Antwortzeiten:** Dies ist ein kleines Open-Source-Projekt. Alle in diesem Repository genannten Antwortzeiten sind Ziele, keine Zusagen.
+
 ## Deutsch
 
 ### Unterstützte Versionen
@@ -14,10 +18,7 @@
 Bitte eröffnen Sie **keine öffentlichen Issues** für Sicherheitslücken. Verwenden Sie vorrangig das [GitHub Private Vulnerability Reporting](https://github.com/dev-bricks/safe-start-for-codex/security/advisories/new).
 
 Alternativ erreichen Sie das Sicherheitsteam direkt per E-Mail:
-- **Primary Security Contact:** `security@ellmos.ai`
-- **Umbrella Security Contact:** `security@open-bricks.org`
-- **Secondary Security Contact:** `support@lukasgeiger.com`
-- **Maintainer Contact:** `lukas@open-bricks.org`
+- **Primary Security Contact:** `kontakt@lukas-geiger-ai.de`
 
 Wir bestätigen den Eingang von Meldungen innerhalb von 48 Stunden, schließen die technische Triage innerhalb von 5 Werktagen ab und koordinieren Sicherheitspatches vor der Veröffentlichung.
 
@@ -44,10 +45,7 @@ Wir bestätigen den Eingang von Meldungen innerhalb von 48 Stunden, schließen d
 Please **do not open public issues** for security vulnerabilities. We encourage using [GitHub Private Vulnerability Reporting](https://github.com/dev-bricks/safe-start-for-codex/security/advisories/new).
 
 Alternatively, you may contact the security team directly via email:
-- **Primary Security Contact:** `security@ellmos.ai`
-- **Umbrella Security Contact:** `security@open-bricks.org`
-- **Secondary Security Contact:** `support@lukasgeiger.com`
-- **Maintainer Contact:** `lukas@open-bricks.org`
+- **Primary Security Contact:** `kontakt@lukas-geiger-ai.de`
 
 We aim to acknowledge reports within 48 hours, complete technical triage within 5 business days, and coordinate security patches before public disclosure.
 
