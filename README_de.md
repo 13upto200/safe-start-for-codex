@@ -15,13 +15,9 @@ Inoffizielles Windows-Startup-Gate für Codex Desktop-Automatisierungen und gest
   <a href="NOTICE"><img src="https://img.shields.io/badge/Attribution-NOTICE-blue.svg" alt="Attribution NOTICE"></a>
   <a href="https://github.com/dev-bricks/safe-start-for-codex/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-GitHub%20Actions-brightgreen.svg" alt="CI Status"></a>
   <a href="https://github.com/dev-bricks/safe-start-for-codex/actions/workflows/source-platform-smoke.yml"><img src="https://img.shields.io/badge/Smoke-macOS%20%7C%20Linux-brightgreen.svg" alt="Plattform Smoke"></a>
-  <a href="tests/"><img src="https://img.shields.io/badge/pytest-221%20bestanden%20%7C%20100%25%20gr%C3%BCn-brightgreen.svg" alt="Pytest Status"></a>
   <img src="https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg" alt="Python Versionen">
   <img src="https://img.shields.io/badge/plattform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg" alt="Plattformen">
-  <img src="https://img.shields.io/badge/architektur-100%25%20Local--First%20%7C%20Zero--Egress-success.svg" alt="Local-First Architektur">
   <img src="https://img.shields.io/badge/sicherheit-Non--Elevation%20%7C%20User--Mode-informational.svg" alt="Sicherheitsmodus">
-  <a href="SECURITY.md"><img src="https://img.shields.io/badge/sicherheits--SLA-48h%20%7C%205d%20triage-success.svg" alt="Sicherheits SLA"></a>
-  <a href="THIRD_PARTY_LICENSES.md"><img src="https://img.shields.io/badge/drittanbieter--lizenzen-100%25%20gepr%C3%BCft%20(2026--11--02)-success.svg" alt="Drittanbieter-Lizenzen"></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Last--Checked-2026--11--24-informational.svg" alt="Audit-Aktualit%C3%A4t"></a>
   <a href="MARKETING-LOG.txt"><img src="https://img.shields.io/badge/marketing%20log-aktiv-informational.svg" alt="Marketing Log"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-MIT-yellow.svg" alt="Lizenz"></a>
@@ -45,7 +41,7 @@ Inoffizielles Windows-Startup-Gate für Codex Desktop-Automatisierungen und gest
 3. [Vollständiger Lebenszyklus-Ablauf](#sec-03)
 4. [Kernfähigkeiten, Governance- & Laufzeitinvarianten](#sec-04)
 5. [Zielgruppen & Auffindbarkeit](#sec-05)
-6. [Vergleichsmatrix & Alternativen](#sec-06)
+6. [Eigenschaften im Überblick](#sec-06)
 7. [Geschwisterwerkzeuge & Partner-Ökosystem](#sec-07)
 8. [Funktionsumfang & Kernfähigkeiten](#sec-08)
 9. [Visuelle Architektur & Branding](#sec-09)
@@ -219,7 +215,7 @@ Safe Start for Codex garantiert 10 strikte Architektur- und Laufzeitinvarianten:
 | 7 | `INV-INTEG-07` | **Atomare TOML-Serialisierung** | Integrität | Dateiänderungen nutzen temporäres Staging und atomares Umbenennen zur Vermeidung von Teilzuständen. |
 | 8 | `INV-FAIL-08` | **Fail-Closed Diagnose** | Zuverlässigkeit | Ungültige Konfigurationen oder Dateisystemfehler brechen sicher ab, ohne Produktivdateien unvollständig zu verändern. |
 | 9 | `INV-PLAT-09` | **Plattformübergreifende Parität** | Portabilität | Windows-Produktionsfokus ergänzt um Multi-OS Quelltext-Smoke-Tests für Linux und macOS in der CI. |
-| 10 | `INV-SLA-10` | **Sicherheits-Reaktions-SLA** | Governance | 48-Stunden-Rückmelde- und 5-Werktage-Triage-Garantie über offizielle Sicherheitskanäle. |
+| 10 | `INV-SLA-10` | **Sicherheits-Reaktions-SLA** | Governance | 48-Stunden-Rückmelde- und 5-Werktage-Triage-Zielfrist über offizielle Sicherheitskanäle. |
 
 ---
 
@@ -235,17 +231,6 @@ Safe Start for Codex ist auf spezifische Workflows von Entwicklern und Operatore
 - **`[PERSONA-03]` DevOps & System Reliability Engineers (SREs):** Benötigen garantierte Konfigurationssicherheit, Snapshot-Backups vor jeder Dateiänderung und reproduzierbare Startup-Reihenfolgen auf Entwickler-Workstations.
 - **`[PERSONA-04]` Enterprise-Sicherheits- & Compliance-Auditoren:** Verlangen streng unprivilegierte Ausführung (`RunAsInvoker`), 100% Zero-Egress ohne Netzwerkverkehr und lückenlos geprüfte, freie Open-Source-Lizenzen.
 
-### Suchbegriffe & Auffindbarkeit
-- `safe-start-for-codex` / `Safe Start for Codex`
-- `codex desktop automation startup gate`
-- `prevent codex desktop startup surge`
-- `windows codex automation scheduler guard`
-- `staggered release codex automations python`
-- `codex automation catch-up planner offline`
-- `codex zombie process cleanup python`
-- `dev-bricks safe start for codex`
-- `local-first zero-egress codex gate`
-
 ### Abgrenzung & Positionierung
 Das kanonische Repository ist `dev-bricks/safe-start-for-codex`. Es ist weder OpenAI Codex selbst noch ein Fork oder Ersatz für Scheduler. Allgemeine Suchen nach "Codex Startup" kollidieren häufig mit Tutorials oder Prompt-Sammlungen. Safe Start liefert:
 - **Atomares Pre-Boot-Gating:** Pausiert aktive Automatisierungen, bevor die Desktop-App geladen wird.
@@ -258,22 +243,20 @@ Weitere Details und Vergleiche sind in [`MARKETING-LOG.txt`](MARKETING-LOG.txt) 
 ---
 
 <a id="sec-06"></a><a id="comparative-matrix--alternatives"></a><a id="vergleichsmatrix--alternativen"></a>
-## 6. Vergleichsmatrix & Alternativen
+## 6. Eigenschaften im Überblick
 
-Die folgende 10-Dimensionen-Matrix vergleicht `safe-start-for-codex` mit nativer Ausführung und typischen administrativen Behelfslösungen:
-
-| Dimension / Sicherheitsanforderung | Invarianten-Code | Natives Unmodifiziertes Codex | Windows Aufgabenplanung (`schtasks`) | Eigene Batch- / PowerShell-Skripte | Schwere Enterprise-APM-Agenten | Safe Start for Codex |
-|:---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Local-First & Zero-Egress** | `INV-LOCAL-01` | Ja (lokale App) | Ja (OS-nativ) | Ja (lokales Skript) | Nein (Cloud-Telemetrie) | **Ja (100% Zero-Egress, offline)** |
-| **Unprivilegierte Ausführung (RunAsInvoker)** | `INV-SEC-02` | Ja (Benutzer-Space) | Erfordert oft SYSTEM/Admin | Variiert (oft Elevation) | Erfordert Admin/Kernel-Treiber | **Ja (reiner Benutzermodus, 0 UAC)** |
-| **Snapshot-Vor-Mutation** | `INV-FILE-03` | Nein (direktes Überschreiben) | Nein (keine) | Selten implementiert | Variiert | **Ja (atomare Pre-Boot-Snapshots)** |
-| **Selektive Wiederherstellung (Idempotenz)** | `INV-RESTORE-04` | Nein | Nein (binärer Trigger) | Nein (blindes Umschalten) | Nein | **Ja (reaktiviert nur sitzungspausierte)** |
-| **Konservatives Aufhol-Pacing** | `INV-CATCH-05` | Überlastet oder überspringt | Startet simultan | Kennt Zeitplan nicht | Externe Warteschlange | **Ja (gestaffelte Freigabe, schreibgeschützt)** |
-| **Gezielte Zombie-Überwachung** | `INV-PROC-06` | Keine (hinterlässt Waisen) | Keine | Riskantes `taskkill /f` | Prozessbaum-Überwachung | **Ja (fenster- & renderer-bewusste Hygiene)** |
-| **Atomare Konfigurations-Serialisierung** | `INV-INTEG-07` | Partiell | N/A | Hohes Korruptionsrisiko | Proprietary Agent | **Ja (Staging-Datei + atomarer Rename)** |
-| **Fail-Closed Diagnose-Schutz** | `INV-FAIL-08` | Stille Fehler | Aufgaben-Fehlercode | Stiller Abbruch | Telemetrie-Alarm | **Ja (Fail-Closed, 0 Mutation bei Fehler)** |
-| **Plattformübergreifende Test-Parität** | `INV-PLAT-09` | Nur Desktop | Nur Windows | Nur Windows | Multi-Plattform | **Ja (Windows-Produktion + Linux/macOS Smoke)** |
-| **Verbindliche Sicherheits-SLA & Triage** | `INV-SLA-10` | Standard-Hersteller | N/A | Keine | Kommerzielle SLA | **Ja (48h Rückmeldung, 5d Triage-SLA)** |
+| Dimension / Sicherheitsanforderung | Invarianten-Code | Safe Start for Codex |
+|:---|:---:|:---:|
+| **Local-First & Zero-Egress** | `INV-LOCAL-01` | **Ja (100% Zero-Egress, offline)** |
+| **Unprivilegierte Ausführung (RunAsInvoker)** | `INV-SEC-02` | **Ja (reiner Benutzermodus, 0 UAC)** |
+| **Snapshot-Vor-Mutation** | `INV-FILE-03` | **Ja (atomare Pre-Boot-Snapshots)** |
+| **Selektive Wiederherstellung (Idempotenz)** | `INV-RESTORE-04` | **Ja (reaktiviert nur sitzungspausierte)** |
+| **Konservatives Aufhol-Pacing** | `INV-CATCH-05` | **Ja (gestaffelte Freigabe, schreibgeschützt)** |
+| **Gezielte Zombie-Überwachung** | `INV-PROC-06` | **Ja (fenster- & renderer-bewusste Hygiene)** |
+| **Atomare Konfigurations-Serialisierung** | `INV-INTEG-07` | **Ja (Staging-Datei + atomarer Rename)** |
+| **Fail-Closed Diagnose-Schutz** | `INV-FAIL-08` | **Ja (Fail-Closed, 0 Mutation bei Fehler)** |
+| **Plattformübergreifende Test-Parität** | `INV-PLAT-09` | **Ja (Windows-Produktion + Linux/macOS Smoke)** |
+| **Angestrebte Sicherheits-SLA & Triage** | `INV-SLA-10` | **Ja (48h Rückmeldung, 5d Triage-SLA)** |
 
 ---
 
@@ -522,7 +505,7 @@ ruff check .
 
 ### Sicherheitsrichtlinie
 
-- **Meldeweg:** Sicherheitsrelevante Schwachstellen bitte vertraulich über [GitHub Private Vulnerability Reporting](https://github.com/dev-bricks/safe-start-for-codex/security/advisories/new) oder per E-Mail an `security@open-bricks.org`, `security@dev-bricks.org` und `security@ellmos.ai` melden.
+- **Meldeweg:** Sicherheitsrelevante Schwachstellen bitte vertraulich über [GitHub Private Vulnerability Reporting](https://github.com/dev-bricks/safe-start-for-codex/security/advisories/new) oder per E-Mail an `kontakt@lukas-geiger-ai.de` melden.
 - **Reaktions-SLA:** Bestätigung innerhalb von 48 Stunden; technische Triage innerhalb von 5 Werktagen (`INV-SLA-10`).
 - Vollständige Richtlinie: [`SECURITY.md`](SECURITY.md).
 
@@ -545,7 +528,7 @@ Soweit gesetzlich zulässig, gilt:
 1. **Keine Gewährleistung:** Die Software wird „wie besehen“ ("as is") bereitgestellt, ohne ausdrückliche oder stillschweigende Gewährleistung jeglicher Art, einschließlich der Marktgängigkeit, Eignung für einen bestimmten Zweck oder Nichtverletzung von Rechten Dritter.
 2. **Drittanbieter-Marken:** „OpenAI“ und „Codex“ sind eingetragene Marken oder Marken von OpenAI, Inc. Safe Start for Codex ist ein unabhängiges Open-Source-Projekt der Organisation `dev-bricks` unter dem Dach von `open-bricks`. Es besteht keine Verbindung zu, Billigung durch oder Partnerschaft mit OpenAI. Marken werden ausschließlich zur beschreibenden Kennzeichnung und Kompatibilitätsangabe im Rahmen des Fair Use verwendet.
 3. **Betriebliche Eigenverantwortung:** Nutzer und autonome KI-Agenten tragen die Verantwortung für die Prüfung ihrer Automatisierungskonfigurationen, System-Backups und Ausführungszeitpläne vor dem Produktiveinsatz.
-4. **Sicherheits-SLA:** Sicherheitsrelevante Schwachstellen sind vertraulich über `security@open-bricks.org`, `security@dev-bricks.org` oder GitHub Security Advisories zu melden. Die Maintainer sichern eine verbindliche **48-Stunden-Reaktions-SLA** und eine **5-Werktage-Triage** zu (`INV-SLA-10`).
+4. **Sicherheits-SLA:** Sicherheitsrelevante Schwachstellen sind vertraulich über `kontakt@lukas-geiger-ai.de` oder GitHub Security Advisories zu melden. Die Maintainer streben eine **48-Stunden-Reaktions-SLA** und eine **5-Werktage-Triage** an (`INV-SLA-10`).
 
 ---
 *Zuletzt geprüft: 2026-11-24 durch SOFTWARE_HIGH_END-Architektur- und Qualitätsaudit.*

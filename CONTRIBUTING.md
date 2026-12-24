@@ -16,7 +16,7 @@ Welcome! We welcome contributions to `Safe Start for Codex` (Unofficial Windows 
 7. **Atomic TOML Serialization (`INV-INTEG-07`)**: Configuration modifications use temporary staging files and atomic renames to prevent partial or corrupted file states on unexpected termination.
 8. **Fail-Closed Diagnostics (`INV-FAIL-08`)**: Corrupted configurations or unhandled filesystem states log descriptive diagnostics and halt cleanly without mutating active configurations.
 9. **Cross-Platform Operating Parity (`INV-PLAT-09`)**: Windows-targeted production execution accompanied by multi-OS source parsing smoke test suites across Linux and macOS.
-10. **Dual Security Response SLA (`INV-SLA-10`)**: Strict commitment to 48-hour initial response and 5-business-day triage via canonical security channels ([SECURITY.md](SECURITY.md)).
+10. **Dual Security Response SLA (`INV-SLA-10`)**: Goal of 48-hour initial response and 5-business-day triage via canonical security channels ([SECURITY.md](SECURITY.md)).
 11. **Version Freeze Discipline (`T-20260920-167562623`)**: Package version `1.1.6` is strictly frozen across `pyproject.toml`, source code, and all manifests. Do not bump the version string. Document all advancements under `## Unreleased` in `CHANGELOG.md`.
 12. **Clean Code & Regression Testing**: Every feature or fix must include regression tests in `tests/`. Keep test coverage at a 100% pass rate.
 13. **Bilingual Parity**: Maintain synchronized structural and navigational parity across `README.md` and `README_de.md` (18-point dual anchors `sec-01` through `sec-18`).
@@ -70,7 +70,7 @@ By contributing to `Safe Start for Codex`, you agree that your contributions wil
 7. **Atomare TOML-Serialisierung (`INV-INTEG-07`)**: Konfigurationsänderungen nutzen temporäre Staging-Dateien und atomare Umbenennungen, um korrupte Zustände bei plötzlichem Programmabbruch zu verhindern.
 8. **Fail-Closed Diagnostik (`INV-FAIL-08`)**: Fehlerhafte Konfigurationen oder unerwartete Dateisystemzustände protokollieren aussagekräftige Fehlermeldungen und brechen sauber ab, ohne aktive Dateien zu verändern.
 9. **Plattformübergreifende Betriebs-Parität (`INV-PLAT-09`)**: Primäre Windows-Produktionsausführung flankiert von Multi-OS Quelltext-Parsing Smoke-Tests unter Linux und macOS.
-10. **Duale Sicherheits-SLA (`INV-SLA-10`)**: Verbindliche Zusage von 48h Reaktionszeit und 5 Werktagen Triage-Bewertung über kanonische Sicherheitskanäle ([SECURITY.md](SECURITY.md)).
+10. **Duale Sicherheits-SLA (`INV-SLA-10`)**: Zielvorgabe von 48h Reaktionszeit und 5 Werktagen Triage-Bewertung über kanonische Sicherheitskanäle ([SECURITY.md](SECURITY.md)).
 11. **Version-Freeze-Disziplin (`T-20260920-167562623`)**: Paketversion `1.1.6` ist über alle Manifeste, Quelltexte und Badges hinweg strikt eingefroren. Kein Versions-Bump. Alle Weiterentwicklungen werden unter `## Unreleased` in `CHANGELOG.md` dokumentiert.
 12. **Sauberer Code & Regressionstests**: Jede Änderung erfordert begleitende Tests in `tests/`. Die Testsuite muss zu 100% grün bleiben.
 13. **Bilinguale Parität**: Strukturelle und navigatorische Parität zwischen `README.md` und `README_de.md` (18-Punkte Dual-Anker `sec-01` bis `sec-18`) ist zwingend einzuhalten.

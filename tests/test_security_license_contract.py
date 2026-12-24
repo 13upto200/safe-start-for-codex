@@ -51,10 +51,7 @@ def test_security_policy_bilingual_and_contacts() -> None:
     assert "## English" in text
     assert "### Unterstützte Versionen" in text
     assert "### Supported Versions" in text
-    assert "security@ellmos.ai" in text
-    assert "security@open-bricks.org" in text
-    assert "support@lukasgeiger.com" in text
-    assert "lukas@open-bricks.org" in text
+    assert "kontakt@lukas-geiger-ai.de" in text
     assert "Local-First & Zero-Egress" in text
     assert "Non-Elevation" in text or "Unprivilegierter User-Mode" in text
     assert "Non-Destructive File Safety" in text or "Nicht-destruktive Dateioperationen" in text
