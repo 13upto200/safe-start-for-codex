@@ -528,7 +528,7 @@ Soweit gesetzlich zulässig, gilt:
 1. **Keine Gewährleistung:** Die Software wird „wie besehen“ ("as is") bereitgestellt, ohne ausdrückliche oder stillschweigende Gewährleistung jeglicher Art, einschließlich der Marktgängigkeit, Eignung für einen bestimmten Zweck oder Nichtverletzung von Rechten Dritter.
 2. **Drittanbieter-Marken:** „OpenAI“ und „Codex“ sind eingetragene Marken oder Marken von OpenAI, Inc. Safe Start for Codex ist ein unabhängiges Open-Source-Projekt der Organisation `dev-bricks` unter dem Dach von `open-bricks`. Es besteht keine Verbindung zu, Billigung durch oder Partnerschaft mit OpenAI. Marken werden ausschließlich zur beschreibenden Kennzeichnung und Kompatibilitätsangabe im Rahmen des Fair Use verwendet.
 3. **Betriebliche Eigenverantwortung:** Nutzer und autonome KI-Agenten tragen die Verantwortung für die Prüfung ihrer Automatisierungskonfigurationen, System-Backups und Ausführungszeitpläne vor dem Produktiveinsatz.
-4. **Sicherheits-SLA:** Sicherheitsrelevante Schwachstellen sind vertraulich über `kontakt@lukas-geiger-ai.de` oder GitHub Security Advisories zu melden. Die Maintainer sichern eine angestrebte **48-Stunden-Reaktions-SLA** und eine **5-Werktage-Triage** zu (`INV-SLA-10`).
+4. **Sicherheits-SLA:** Sicherheitsrelevante Schwachstellen sind vertraulich über `kontakt@lukas-geiger-ai.de` oder GitHub Security Advisories zu melden. Die Maintainer streben eine **48-Stunden-Reaktions-SLA** und eine **5-Werktage-Triage** an (`INV-SLA-10`).
 
 ---
 *Zuletzt geprüft: 2026-11-24 durch SOFTWARE_HIGH_END-Architektur- und Qualitätsaudit.*
